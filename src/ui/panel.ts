@@ -1,6 +1,6 @@
 import type { State } from '../audio/controller.ts'
 import { practiceWords, type Decision, type Playback } from '../core/resolve.ts'
-import { button, element, icon, panelId } from './controls.ts'
+import { button, element, icon, panelId, speakerSelector } from './controls.ts'
 import { panelStyles, speakerStyles } from './styles.ts'
 
 function reference(title: string, url: string) {
@@ -76,14 +76,37 @@ export function createPanel(actions: Actions) {
   shadow.append(element('style', panelStyles), header, section)
   document.body.append(host)
 
+  // Capture before document shortcuts. Fall back to keyup only when keydown
+  // never arrived, so a release cannot dismiss a newly opened panel.
+  let escapeOwner: 'page' | 'panel' | undefined
   function escape(e: KeyboardEvent) {
-    if (host.hidden || e.key !== 'Escape' || e.defaultPrevented) return
-    if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable=true]')) return
+    if (e.key !== 'Escape') return
+    const released = e.type === 'keyup'
+    const previous = escapeOwner
+    if (released) escapeOwner = undefined
+    if (previous && (released || e.repeat)) {
+      if (previous === 'panel') e.stopPropagation()
+      return
+    }
+    if (!released) escapeOwner = 'page'
+    if (host.hidden || e.isComposing) return
+
+    const path = e.composedPath()
+    const target = path[0]
+    const inPanel = path.includes(host)
+    if (!inPanel && target instanceof Element) {
+      if (target.closest('input, textarea, select, [role="textbox"], [contenteditable]:not([contenteditable="false"])')) return
+      if (e.defaultPrevented && !target.closest(speakerSelector)) return
+    }
+    if (!released) escapeOwner = 'panel'
     e.stopPropagation()
     e.preventDefault()
     actions.close(true)
   }
-  document.addEventListener('keydown', escape, true)
+  function resetEscape() { escapeOwner = undefined }
+  window.addEventListener('keydown', escape, true)
+  window.addEventListener('keyup', escape, true)
+  window.addEventListener('blur', resetEscape)
 
   return {
     show(decision: Decision, slower: boolean, keyboard: boolean) {
@@ -125,7 +148,9 @@ export function createPanel(actions: Actions) {
     },
     hide() { host.hidden = true },
     dispose() {
-      document.removeEventListener('keydown', escape, true)
+      window.removeEventListener('keydown', escape, true)
+      window.removeEventListener('keyup', escape, true)
+      window.removeEventListener('blur', resetEscape)
       host.remove()
       style.remove()
     }

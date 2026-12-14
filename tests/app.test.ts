@@ -9,7 +9,7 @@ const bundle = (await build({
   define: { __CATALOG__: '{"byId":{},"byName":{}}', __HAS_MEDIA__: 'false' }
 })).outputFiles[0]!.text
 
-function page(t: TestContext, sample = cases[1]!) {
+function page(t: TestContext, sample = cases[1]!, beforeLoad?: (win: JSDOM['window']) => void) {
   const { window: win } = new JSDOM(sample.html, {
     url: 'https://www.inaturalist.org' + sample.path, runScripts: 'outside-only', pretendToBeVisual: true
   })
@@ -30,6 +30,7 @@ function page(t: TestContext, sample = cases[1]!) {
       constructor(text: string) { this.text = text }
     }
   })
+  beforeLoad?.(win)
   const inject = () => win.eval(bundle)
   inject()
   const speakers = () => [...doc.querySelectorAll<HTMLButtonElement>('[aria-label^="Pronounce "]')]
@@ -215,4 +216,74 @@ test('a removed subtree cleared before the frame cannot retain the active panel'
   await p.frame()
   assert.equal(p.host().hidden, true)
   assert.equal(p.cancelled, 1)
+})
+
+for (const target of ['speaker', 'panel'] as const) {
+  for (const scenario of ['cancelled by site', 'stopped at document', 'release only'] as const) {
+    test('one Escape dismisses from ' + target + ' when ' + scenario, t => {
+      const p = page(t, cases[1]!, win => {
+        if (scenario === 'cancelled by site') win.addEventListener('keydown', e => e.preventDefault(), true)
+        if (scenario === 'stopped at document') {
+          win.document.addEventListener('keydown', e => e.stopImmediatePropagation(), true)
+        }
+      })
+      const speaker = p.speakers()[0]!
+      const replay = p.button('Replay')
+      speaker.focus()
+      speaker.dispatchEvent(new p.win.MouseEvent('click', { detail: 1, bubbles: true }))
+      const origin = target === 'panel' ? replay : speaker
+      origin.focus()
+      const escape = (type: string) => new p.win.KeyboardEvent(type, {
+        key: 'Escape', bubbles: true, composed: true, cancelable: true
+      })
+      if (scenario !== 'release only') origin.dispatchEvent(escape('keydown'))
+      else origin.dispatchEvent(escape('keyup'))
+      assert.ok(p.host().hidden, 'panel still open after Escape')
+      assert.equal(speaker.getAttribute('aria-expanded'), 'false')
+      assert.equal(p.doc.activeElement, speaker)
+      assert.equal(p.cancelled, 1)
+      if (scenario !== 'release only') speaker.dispatchEvent(escape('keyup'))
+      assert.equal(p.cancelled, 1)
+    })
+  }
+}
+
+test('Escape owned by a page editor or IME stays with the page', t => {
+  const p = page(t)
+  const speaker = p.speakers()[0]!
+  speaker.click()
+  const editor = p.doc.createElement('div')
+  editor.setAttribute('contenteditable', '')
+  editor.tabIndex = 0
+  p.doc.body.append(editor)
+  editor.focus()
+  for (const type of ['keydown', 'keyup']) {
+    const e = new p.win.KeyboardEvent(type, { key: 'Escape', bubbles: true, cancelable: true })
+    assert.equal(editor.dispatchEvent(e), true)
+  }
+  assert.equal(p.doc.activeElement, editor)
+  speaker.focus()
+  const ime = new p.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true })
+  speaker.dispatchEvent(ime)
+  speaker.dispatchEvent(new p.win.KeyboardEvent('keyup', { key: 'Escape', bubbles: true }))
+  assert.equal(p.cancelled, 0)
+  assert.equal(p.host().hidden, false)
+})
+
+test('one press never closes a second panel opened before key release', t => {
+  const p = page(t, cases[4]!)
+  const [first, second] = p.speakers()
+  const key = (type: string) => new p.win.KeyboardEvent(type, { key: 'Escape', bubbles: true, cancelable: true })
+  first!.click()
+  first!.dispatchEvent(key('keydown'))
+  second!.click()
+  second!.dispatchEvent(key('keyup'))
+  assert.equal(second!.getAttribute('aria-expanded'), 'true')
+  assert.equal(p.cancelled, 1)
+  second!.dispatchEvent(key('keydown'))
+  second!.dispatchEvent(key('keyup'))
+  assert.equal(p.host().hidden, true)
+  assert.equal(p.cancelled, 2)
+  assert.equal(second!.dispatchEvent(key('keydown')), true)
+  assert.equal(second!.dispatchEvent(key('keyup')), true)
 })
