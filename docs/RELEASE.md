@@ -1,4 +1,4 @@
-# Pronounce for iNaturalist 0.1.1
+# Pronuntia 0.1.1
 
 This desktop preview uses local English speech to play a scientific name, slow it down or practice each word. Pronunciations are estimates. The catalog has no approved readings or recordings yet.
 
@@ -9,7 +9,7 @@ This desktop preview uses local English speech to play a scientific name, slow i
 
 ## Try one build at a time
 
-**Firefox extension.** Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on…** and select `inat-pronounce-0.1.1-firefox.xpi`. From a source build, select `dist/firefox/manifest.json`. This unsigned preview uses Firefox's [temporary loader](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/). Choose **Remove** when done or restart Firefox.
+**Firefox extension.** Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on…** and select `pronuntia-0.1.1-firefox.xpi`. From a source build, select `dist/firefox/manifest.json`. This unsigned preview uses Firefox's [temporary loader](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/). Choose **Remove** when done or restart Firefox.
 
 **Chromium.** Extract the ZIP to a permanent folder, turn on Developer mode in the extensions page, choose **Load unpacked** and select the folder containing the manifest.
 

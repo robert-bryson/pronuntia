@@ -6,7 +6,7 @@ import { chromium, firefox, type BrowserContext, type Page } from 'playwright'
 import cases from '../fixtures/dom-cases.json' with { type: 'json' }
 
 const extension = resolve('dist/chromium')
-const userscript = resolve('dist/inat-pronounce.user.js')
+const userscript = resolve('dist/pronuntia.user.js')
 const poppy = 'https://www.inaturalist.org' + cases[0]!.path
 const observation = 'https://inaturalist.org' + cases[1]!.path
 const destination = 'https://inaturalist.org/taxa/48627'
@@ -85,9 +85,9 @@ test('actual MV3 extension in isolated Chromium on routed fixtures', async t => 
   const { page, errors } = await fixture(context)
   await exercise(page, async url => { await page.goto(url) })
   await page.goBack()
-  await page.locator('button[data-inat-pronounce]').first().waitFor()
+  await page.locator('button[data-pronuntia]').first().waitFor()
   await page.goto(forum)
-  assert.equal(await page.locator('button[data-inat-pronounce]').count(), 0)
+  assert.equal(await page.locator('button[data-pronuntia]').count(), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -104,7 +104,7 @@ test('Firefox executes generated userscript twice at narrow width without reques
   await page.goBack()
   await page.reload()
   await page.addScriptTag({ path: userscript })
-  assert.equal(await page.locator('button[data-inat-pronounce]').count(), 2)
+  assert.equal(await page.locator('button[data-pronuntia]').count(), 2)
   await page.goForward()
   assert.equal(page.url(), destination)
   assert.deepEqual(errors, [])
@@ -120,7 +120,7 @@ test('500-card userscript performance fixture', async t => {
     if (path === '/fixtures/performance.html') {
       return route.fulfill({ contentType: 'text/html', body: readFileSync('fixtures/performance.html') })
     }
-    if (path === '/dist/inat-pronounce.user.js') {
+    if (path === '/dist/pronuntia.user.js') {
       return route.fulfill({ contentType: 'text/javascript', body: readFileSync(userscript) })
     }
     errors.push(path)

@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="UTF-8">
-<title>Pronounce for iNaturalist · 500-card test</title>
+<title>Pronuntia · 500-card test</title>
 <style>
   body { font: 16px/1.4 system-ui; padding: 1em }
   main { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px }
@@ -36,9 +36,9 @@
   }
   for (let i = 0; i < 500; i++) grid.append(card(i))
 </script>
-<script src="../dist/inat-pronounce.user.js"></script>
+<script src="../dist/pronuntia.user.js"></script>
 <script>
-  const selector = 'button[data-inat-pronounce]'
+  const selector = 'button[data-pronuntia]'
   const next = () => new Promise(resolve => frame(resolve))
   async function benchmark() {
     await next()

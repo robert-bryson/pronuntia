@@ -34,7 +34,7 @@ function page(t: TestContext, sample = cases[1]!, beforeLoad?: (win: JSDOM['wind
   const inject = () => win.eval(bundle)
   inject()
   const speakers = () => [...doc.querySelectorAll<HTMLButtonElement>('[aria-label^="Pronounce "]')]
-  const host = () => doc.getElementById('inat-pronounce-panel')!
+  const host = () => doc.getElementById('pronuntia-panel')!
   const panel = () => host().shadowRoot!
   const button = (label: string) => [...panel().querySelectorAll('button')].find(b => b.textContent === label)!
   const frame = () => new Promise<void>(done => win.requestAnimationFrame(() => win.requestAnimationFrame(() => done())))

@@ -1,6 +1,6 @@
 # Privacy
 
-Pronounce for iNaturalist runs in the top-level page on `https://www.inaturalist.org/*` and `https://inaturalist.org/*`. This grants access to those pages, including pages viewed while signed in. The forum, network partners and subframes are outside its match patterns.
+Pronuntia runs in the top-level page on `https://www.inaturalist.org/*` and `https://inaturalist.org/*`. This grants access to those pages, including pages viewed while signed in. The forum, network partners and subframes are outside its match patterns.
 
 The Firefox manifest declares no data collection with `browser_specific_settings.gecko.data_collection_permissions.required` set to `["none"]`. Both extensions use the same locally bundled script.
 

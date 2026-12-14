@@ -5,7 +5,8 @@ import type { compile } from './catalog.ts'
 import type { Catalog } from '../src/core/resolve.ts'
 
 const matches = ['https://www.inaturalist.org/*', 'https://inaturalist.org/*']
-const name = 'Pronounce for iNaturalist'
+const name = 'Pronuntia'
+export const userscriptFile = pkg.name + '.user.js'
 // This ID identifies the same add-on across builds and future signed releases.
 const gecko = {
   id: '{67bd5ebf-5943-4784-84fe-b77d8578a0ab}',
@@ -36,7 +37,7 @@ export async function artifacts(data: ReturnType<typeof compile>) {
     web_accessible_resources: clips.length ? [{ resources: clips, matches }] : undefined
   }
   const header = [
-    '==UserScript==', '@name ' + name + ' (local)', '@namespace urn:inat-pronounce:local',
+    '==UserScript==', '@name ' + name + ' (local)', '@namespace urn:' + pkg.name + ':local',
     '@version ' + pkg.version, '@description ' + pkg.description,
     ...matches.map(match => '@match ' + match),
     '@license MIT', '@grant none', '@noframes', '@run-at document-idle', '==/UserScript=='
@@ -58,6 +59,6 @@ export async function artifacts(data: ReturnType<typeof compile>) {
     files.set(prefix + 'PRIVACY.md', privacy)
     for (const [file, bytes] of data.audio) files.set(prefix + file, bytes)
   }
-  files.set('inat-pronounce.user.js', Buffer.from(header + '/*\n' + license.toString() + '*/\n' + speech))
+  files.set(userscriptFile, Buffer.from(header + '/*\n' + license.toString() + '*/\n' + speech))
   return files
 }

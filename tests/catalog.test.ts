@@ -107,7 +107,7 @@ test('both MV3 builds expose only verified files and the userscript gets no medi
     }])
     assert.match(files.get(target + '/content.js')!.toString(), /chrome\.runtime\.getURL/)
   }
-  assert.doesNotMatch(files.get('inat-pronounce.user.js')!.toString(), /chrome\.runtime|test\.wav|new Audio\(/)
+  assert.doesNotMatch(files.get('pronuntia.user.js')!.toString(), /chrome\.runtime|test\.wav|new Audio\(/)
 })
 
 test('recording failure switches to the reviewed estimate and choices keep the correct guide', async () => {

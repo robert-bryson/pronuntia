@@ -14,7 +14,7 @@ const read = (key: string) => files.get(key)!.toString()
 test('MV3 has only static injection on the two exact sites and no background capabilities', () => {
   const manifest = JSON.parse(read('chromium/manifest.json'))
   assert.deepEqual(manifest, {
-    name: 'Pronounce for iNaturalist', version: pkg.version, manifest_version: 3,
+    name: 'Pronuntia', version: pkg.version, manifest_version: 3,
     description: pkg.description,
     content_scripts: [{ matches, js: ['content.js'], run_at: 'document_idle', all_frames: false }]
   })
@@ -39,8 +39,10 @@ test('Firefox pins the Gecko identity and declares no data collection without ex
 })
 
 test('the metadata block comes first, without grants, requires or clips', () => {
-  const script = read('inat-pronounce.user.js')
+  const script = read('pronuntia.user.js')
   assert.ok(script.startsWith('// ==UserScript==\n'))
+  assert.match(script, /^\/\/ @name Pronuntia \(local\)$/m)
+  assert.match(script, /^\/\/ @namespace urn:pronuntia:local$/m)
   assert.ok(script.includes('// ==/UserScript==\n'))
   for (const rule of ['@grant none', '@noframes', '@run-at document-idle', '@version ' + pkg.version]) {
     assert.ok(script.includes(rule))
@@ -49,7 +51,7 @@ test('the metadata block comes first, without grants, requires or clips', () => 
   assert.doesNotMatch(script, /@require|chrome\.runtime|new Audio\(|poppy-en-us-a|sdsu\.edu|SHOLT/)
 })
 
-for (const key of ['chromium/content.js', 'firefox/content.js', 'inat-pronounce.user.js']) {
+for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.js']) {
   test(key + ' runs without a voice, fails visibly and makes no requests', () => {
     const { window: w } = new JSDOM(cases[0]!.html, {
       runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://inaturalist.org/taxa/48225'

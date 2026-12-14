@@ -1,5 +1,5 @@
-export const panelId = 'inat-pronounce-panel'
-export const speakerSelector = 'button[data-inat-pronounce]'
+export const panelId = 'pronuntia-panel'
+export const speakerSelector = 'button[data-pronuntia]'
 
 export function element<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, text = '', className = '') {
   const el = document.createElement(tag)
@@ -49,7 +49,7 @@ export function button(text: string, action: (event: MouseEvent) => void) {
 
 export function speaker(action: (event: MouseEvent) => void) {
   const control = button('', action)
-  control.dataset.inatPronounce = ''
+  control.dataset.pronuntia = ''
   control.setAttribute('aria-controls', panelId)
   control.setAttribute('aria-expanded', 'false')
   control.title = 'Pronounce · Shift-click to slow down'

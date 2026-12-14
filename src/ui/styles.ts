@@ -1,5 +1,5 @@
 export const speakerStyles = `
-button[data-inat-pronounce] {
+button[data-pronuntia] {
   all: initial;
   display: inline-flex; vertical-align: middle; margin-inline: 4px 2px;
   align-items: center; justify-content: center; cursor: pointer;
@@ -7,20 +7,20 @@ button[data-inat-pronounce] {
   background: #edf5ed; color: #185937; border: 1px solid #c5dcca; border-radius: 50%;
   touch-action: manipulation;
 }
-button[data-inat-pronounce]:is(:hover,[aria-expanded="true"]) {
+button[data-pronuntia]:is(:hover,[aria-expanded="true"]) {
   background: #155938; border-color: #155938; color: white;
 }
-button[data-inat-pronounce]:focus-visible { outline: 3px solid #0064b5; outline-offset: 2px; }
-button[data-inat-pronounce] svg { pointer-events: none; }
+button[data-pronuntia]:focus-visible { outline: 3px solid #0064b5; outline-offset: 2px; }
+button[data-pronuntia] svg { pointer-events: none; }
 /* Only adjust the immediate block link next to a mounted control. */
-:is(.sciname, a):has(+ button[data-inat-pronounce][data-align]) {
+:is(.sciname, a):has(+ button[data-pronuntia][data-align]) {
   display: inline-block !important; vertical-align: middle; margin-inline-start: 4px; max-width: calc(100% - 42px);
   overflow-wrap: anywhere;
 }
 @media (pointer: coarse) {
-  :is(.sciname, a):has(+ button[data-inat-pronounce][data-align]) { max-width: calc(100% - 56px); }
+  :is(.sciname, a):has(+ button[data-pronuntia][data-align]) { max-width: calc(100% - 56px); }
 }
-@media (pointer: coarse) { button[data-inat-pronounce] { width: 44px; height: 44px; } }
+@media (pointer: coarse) { button[data-pronuntia] { width: 44px; height: 44px; } }
 `
 
 export const panelStyles = `

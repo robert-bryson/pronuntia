@@ -1,6 +1,6 @@
-# Pronounce for iNaturalist
+# Pronuntia
 
-Hear the scientific name beside a taxon, observation or matching grid card. The 0.1.1 personal build works without an account, API key or server. It uses a local English speech voice. Pronunciations are estimates.
+Pronuntia adds a speaker next to scientific names on iNaturalist taxon pages, observations and Explore cards. The 0.1.1 personal build works without an account, API key or server. It uses a local English speech voice. Pronunciations are estimates.
 
 ## Try it
 
@@ -22,7 +22,7 @@ Open [the listening demo](fixtures/demo.html) in a browser with the build presen
 
 ### Firefox userscript alternative
 
-In a userscript manager such as Violentmonkey, create a script, replace the entire editor contents with `dist/inat-pronounce.user.js`, save and reload the site. Keep the metadata header. Only enable one copy at a time. Disable the earlier prototype if present. See [tested targets](docs/TESTED.md) for installation coverage.
+In a userscript manager such as Violentmonkey, create a script, replace the entire editor contents with `dist/pronuntia.user.js`, save and reload the site. Keep the metadata header. Only enable one copy at a time. Disable the earlier prototype if present. See [tested targets](docs/TESTED.md) for installation coverage.
 
 ## Listen and practice
 

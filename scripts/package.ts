@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { zipSync, unzipSync, type Zippable } from 'fflate'
 import assert from 'node:assert/strict'
 import pkg from '../package.json' with { type: 'json' }
+import { userscriptFile } from './artifacts.ts'
 
 const dir = 'dist/release/'
 mkdirSync(dir, { recursive: true })
@@ -26,10 +27,11 @@ function packageExtension(target: 'chromium' | 'firefox') {
   return archive
 }
 
+const release = pkg.name + '-' + pkg.version
 const files = new Map([
-  ['inat-pronounce-' + pkg.version + '-chromium.zip', packageExtension('chromium')],
-  ['inat-pronounce-' + pkg.version + '-firefox.xpi', packageExtension('firefox')],
-  ['inat-pronounce.user.js', readFileSync('dist/inat-pronounce.user.js')],
+  [release + '-chromium.zip', packageExtension('chromium')],
+  [release + '-firefox.xpi', packageExtension('firefox')],
+  [userscriptFile, readFileSync('dist/' + userscriptFile)],
   ['CREDITS.txt', readFileSync('dist/chromium/CREDITS.txt')],
   ['LICENSE', readFileSync('LICENSE')],
   ['PRIVACY.md', readFileSync('PRIVACY.md')],
