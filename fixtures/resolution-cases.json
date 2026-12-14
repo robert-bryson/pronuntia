@@ -1,0 +1,18 @@
+[
+  ["exact match uses primary", 1, "Quercus agrifolia", "species", false, null, "oak"],
+  ["reviewed alternative", 1, "Quercus agrifolia", "species", false, "other", "other"],
+  ["draft choice falls back to primary", 1, "Quercus agrifolia", "species", false, "proposed", "oak"],
+  ["known ID and unknown rank", 1, "Quercus agrifolia", null, false, null, "oak"],
+  ["rank disagrees", 1, "Quercus agrifolia", "subspecies", false, null, null],
+  ["DOM identity conflict", 1, "Quercus agrifolia", "species", true, null, null],
+  ["unknown ID forbids name fallback", 8, "Quercus agrifolia", "species", false, null, null],
+  ["stale ID cannot override spelling", 1, "Salvia apiana", "species", false, null, null],
+  ["name-only explicitly allowed", null, "Quercus agrifolia", "species", false, null, "oak"],
+  ["name-only disabled", null, "Quercus", "genus", false, null, null],
+  ["name-only requires rank", null, "Quercus agrifolia", null, false, null, null],
+  ["ambiguity counted before opt in", null, "Rosa", "genus", false, null, null],
+  ["infraspecific name never shortened", 1, "Quercus agrifolia oxyadenia", "variety", false, null, null],
+  ["draft-only record", 6, "Salvia apiana", "species", false, null, null],
+  ["no prefix matching", null, "Quercus alba", "species", false, null, null],
+  ["homonym disambiguated by ID", 4, "Rosa", "genus", false, null, "rose-b"]
+]
