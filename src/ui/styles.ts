@@ -12,6 +12,14 @@ button[data-inat-pronounce]:is(:hover,[aria-expanded="true"]) {
 }
 button[data-inat-pronounce]:focus-visible { outline: 3px solid #0064b5; outline-offset: 2px; }
 button[data-inat-pronounce] svg { pointer-events: none; }
+/* Only adjust the immediate block link next to a mounted control. */
+:is(.sciname, a):has(+ button[data-inat-pronounce][data-align]) {
+  display: inline-block !important; vertical-align: middle; margin-inline-start: 4px; max-width: calc(100% - 42px);
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  :is(.sciname, a):has(+ button[data-inat-pronounce][data-align]) { max-width: calc(100% - 56px); }
+}
 @media (pointer: coarse) { button[data-inat-pronounce] { width: 44px; height: 44px; } }
 `
 
@@ -51,7 +59,7 @@ select { min-height: 44px; background: #fff; margin-top: 10px; border: 1px solid
 .practice { padding-top: 14px; margin-top: 16px; border-top: 1px solid #dae6dd; }
 .practice .row { margin-top: 8px; }
 .practice button { font-weight: 500; background: white; border-color: #b7cebf; }
-.practice button:hover, .practice button[aria-pressed=true] { background: #edf5ed; border-color: #39825a; }
+.practice button:hover, .practice button[data-current] { background: #edf5ed; border-color: #39825a; }
 [role=status] { color: #506358; font-size: 13px; margin-top: 7px; }
 .hint { margin-top: 6px; font-weight: 500; }
 .links { color: #506358; font-size: 13px; }

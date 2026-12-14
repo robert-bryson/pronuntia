@@ -29,7 +29,17 @@ export function observe(
     binding.control.remove()
   }
 
-  function reconcile(label: Element, result: Extraction | null) {
+  function read(label: Element, url: URL) {
+    const result = label.isConnected ? extract(label, url) : null
+    const anchor = label.closest('a') ?? label
+    const control = bindings.get(label)?.control
+    const align = result?.kind === 'candidate' && (anchor.nextElementSibling === control
+      ? control.hasAttribute('data-align')
+      : ['block', 'table', 'flow-root', 'flex'].includes(getComputedStyle(anchor).display))
+    return { label, result, anchor, align }
+  }
+
+  function reconcile({ label, result, anchor, align }: ReturnType<typeof read>) {
     let binding = bindings.get(label)
     if (!result || result.kind === 'skip') {
       if (binding) detach(binding)
@@ -51,7 +61,7 @@ export function observe(
     const { control } = binding
     const caption = 'Pronounce ' + result.value.name
     if (control.getAttribute('aria-label') !== caption) control.setAttribute('aria-label', caption)
-    const anchor = label.closest('a') ?? label
+    control.toggleAttribute('data-align', align)
     if (anchor.parentNode !== control.parentNode || anchor.nextElementSibling !== control) {
       anchor.after(control)
     }
@@ -59,7 +69,7 @@ export function observe(
   }
 
   function refresh(label: Element) {
-    return reconcile(label, label.isConnected ? extract(label, new URL(location.href)) : null)
+    return reconcile(read(label, new URL(location.href)))
   }
 
   function collect(node: Element) {
@@ -81,10 +91,9 @@ export function observe(
     }
     roots.clear()
     // Complete visibility reads before inserting any controls.
-    const changes = [...dirty].map(label =>
-      [label, label.isConnected ? extract(label, page) : null] as const)
+    const changes = [...dirty].map(label => read(label, page))
     dirty.clear()
-    for (const [label, result] of changes) reconcile(label, result)
+    changes.forEach(reconcile)
   }
 
   function schedule() {

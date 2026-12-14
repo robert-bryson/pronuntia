@@ -1,0 +1,14 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { artifacts } from './artifacts.ts'
+import { loadCatalog } from './catalog.ts'
+
+const data = loadCatalog()
+const files = await artifacts(data)
+rmSync('dist', { recursive: true, force: true })
+for (const [path, buffer] of files) {
+  const dest = join('dist', path)
+  mkdirSync(dirname(dest), { recursive: true })
+  writeFileSync(dest, buffer)
+}
+console.log('Built dist/chromium and dist/inat-pronounce.user.js with', data.audio.size, 'recordings.')

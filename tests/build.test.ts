@@ -1,0 +1,54 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { JSDOM } from 'jsdom'
+import { artifacts } from '../scripts/artifacts.ts'
+import { compile } from '../scripts/catalog.ts'
+import draft from '../catalog/entries/48225-eschscholzia-californica.json' with { type: 'json' }
+import cases from '../fixtures/dom-cases.json' with { type: 'json' }
+import pkg from '../package.json' with { type: 'json' }
+
+const files = await artifacts(compile([draft]))
+const matches = ['https://www.inaturalist.org/*', 'https://inaturalist.org/*']
+const read = (key: string) => files.get(key)!.toString()
+
+test('MV3 has only static injection on the two exact sites and no background capabilities', () => {
+  const manifest = JSON.parse(read('chromium/manifest.json'))
+  assert.deepEqual(manifest, {
+    name: 'Pronounce for iNaturalist', version: pkg.version, manifest_version: 3,
+    description: pkg.description,
+    content_scripts: [{ matches, js: ['content.js'], run_at: 'document_idle', all_frames: false }]
+  })
+  assert.doesNotMatch(read('chromium/content.js'), /poppy-en-us-a|sdsu\.edu|SHOLT|chrome\.runtime/)
+})
+
+test('the metadata block comes first, without grants, requires or clips', () => {
+  const script = read('inat-pronounce.user.js')
+  assert.ok(script.startsWith('// ==UserScript==\n'))
+  assert.ok(script.includes('// ==/UserScript==\n'))
+  for (const rule of ['@grant none', '@noframes', '@run-at document-idle', '@version ' + pkg.version]) {
+    assert.ok(script.includes(rule))
+  }
+  assert.deepEqual([...script.matchAll(/@match (.+)$/gm)].map(m => m[1]), matches)
+  assert.doesNotMatch(script, /@require|chrome\.runtime|new Audio\(|poppy-en-us-a|sdsu\.edu|SHOLT/)
+})
+
+for (const key of ['chromium/content.js', 'inat-pronounce.user.js']) {
+  test(key + ' runs without a voice, fails visibly and makes no requests', () => {
+    const { window: w } = new JSDOM(cases[0]!.html, {
+      runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://inaturalist.org/taxa/48225'
+    })
+    const calls: string[] = []
+    w.fetch = async url => { calls.push(String(url)); throw Error('unexpected fetch') }
+    w.eval(read(key))
+    w.eval(read(key))
+    const buttons = w.document.querySelectorAll('button')
+    assert.equal(buttons.length, 1)
+    buttons[0]!.click()
+    const panel = w.document.querySelector('[role=region]')!.shadowRoot!
+    assert.match(panel.querySelector('[role=status]')!.textContent, /unavailable/)
+    assert.equal(panel.querySelectorAll('a').length, 0)
+    assert.deepEqual(calls, [])
+    w.dispatchEvent(new w.Event('pagehide'))
+    w.close()
+  })
+}

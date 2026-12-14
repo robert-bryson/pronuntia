@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "taxonId": 48225,
+  "name": "Eschscholzia californica",
+  "rank": "species",
+  "allowNameOnly": false,
+  "variants": [{
+    "id": "poppy-en-us-a",
+    "locale": "en-US",
+    "convention": "botanical-english",
+    "state": "draft",
+    "primary": false,
+    "hint": "es-SHOLT-zee-uh kal-ih-FOR-nih-kuh",
+    "speakAs": "es sholt zee uh, kal ih for nih kuh",
+    "references": [
+      "https://plants.ces.ncsu.edu/plants/eschscholzia-californica/",
+      "https://plants.sdsu.edu/sdpls/plants/Eschscholzia_californica/"
+    ]
+  }]
+}

@@ -44,7 +44,7 @@ export function createPanel(actions: Actions) {
     last = item
     slow = slower
     for (const child of words.children) {
-      child.setAttribute('aria-pressed', String(child.textContent === item.label && item !== plan))
+      child.toggleAttribute('data-current', child.textContent === item.label && item !== plan)
     }
     actions.play(item, slower)
   }

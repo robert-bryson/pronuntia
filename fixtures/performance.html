@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="UTF-8">
+<title>Pronounce for iNaturalist · 500-card test</title>
+<style>
+  body { font: 16px/1.4 system-ui; padding: 1em }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px }
+  .sciname { display: block; color: #28698a; font-style: italic }
+</style>
+<h1>500 cards · 100 replacements</h1>
+<p id="result" role="status">Running…</p>
+<main></main>
+<script>
+  const grid = document.querySelector('main')
+  const result = document.querySelector('#result')
+  const frame = window.requestAnimationFrame.bind(window)
+  const query = document.querySelectorAll.bind(document)
+  const times = []
+  let tracking = false
+  let scans = 0
+  // Time just the add-on's frame callback, excluding the wait for vsync.
+  window.requestAnimationFrame = fn => frame(ts => {
+    const start = performance.now()
+    fn(ts)
+    if (tracking) times.push(performance.now() - start)
+  })
+  document.querySelectorAll = selector => {
+    if (tracking) scans++
+    return query(selector)
+  }
+  function card(i) {
+    const article = document.createElement('article')
+    article.className = 'ObservationsGridItem'
+    article.innerHTML = '<span class="SplitTaxon taxon species"><a class="sciname" href="/observations/100">' +
+      (i % 2 ? 'Salvia apiana' : 'Danaus plexippus') + '</a></span>'
+    return article
+  }
+  for (let i = 0; i < 500; i++) grid.append(card(i))
+</script>
+<script src="../dist/inat-pronounce.user.js"></script>
+<script>
+  const selector = 'button[data-inat-pronounce]'
+  const next = () => new Promise(resolve => frame(resolve))
+  async function benchmark() {
+    await next()
+    if (grid.querySelectorAll(selector).length !== 500) throw Error('Expected 500 initial speakers')
+    tracking = true
+    for (let i = 0; i < 100; i++) {
+      const old = grid.children[200]
+      const replacement = card(i + 1)
+      old.replaceWith(replacement)
+      // Let the mutation observer request its frame first.
+      await Promise.resolve()
+      await next()
+      if (old.querySelector(selector) || replacement.querySelectorAll(selector).length !== 1)
+        throw Error('Stale or missing control at replacement ' + i)
+    }
+    tracking = false
+    if (scans || grid.querySelectorAll(selector).length !== 500 || times.length !== 100)
+      throw Error('Unexpected full scans, speaker count or frame count: ' + scans + ', ' + times.length)
+    const p95 = times.sort((a, b) => a - b)[94]
+    result.textContent = 'Passed · 500 speakers · 0 detached controls · 0 full scans · p95 ' +
+      p95.toFixed(2) + ' ms per update (16 ms target)'
+    result.dataset.pass = 'yes'
+  }
+  benchmark().catch(e => { result.textContent = e.message; result.dataset.pass = 'no' })
+</script>

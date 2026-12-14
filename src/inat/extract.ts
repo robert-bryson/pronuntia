@@ -42,7 +42,10 @@ export function extract(el: Element, page: URL): Extraction {
     node?.classList.contains(r) || node?.getAttribute('data-rank') === r))
   const found = new Set<Rank>()
   for (const child of el.querySelectorAll('*')) {
-    if (!child.matches('span, i, em, b, strong') || child.matches(excluded) || !visible(child)) {
+    // Explore leaves an Angular .rank (including its own spacer) hidden
+    // inside a visible name. Only this structural subtree is disposable.
+    const rankPart = child.closest('.rank')
+    if (!child.matches('span, i, em, b, strong') || (!rankPart && (child.matches(excluded) || !visible(child)))) {
       return { kind: 'skip', reason: 'unexpected or hidden content' }
     }
     if (child.matches('.rank')) {

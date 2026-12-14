@@ -1,0 +1,46 @@
+import { build } from 'esbuild'
+import pkg from '../package.json' with { type: 'json' }
+import type { compile } from './catalog.ts'
+import type { Catalog } from '../src/core/resolve.ts'
+
+const matches = ['https://www.inaturalist.org/*', 'https://inaturalist.org/*']
+const name = 'Pronounce for iNaturalist'
+
+async function bundle(catalog: Catalog, includeMedia: boolean) {
+  const result = await build({
+    entryPoints: ['src/main.ts'],
+    format: 'iife',
+    bundle: true,
+    platform: 'browser',
+    target: ['chrome120', 'firefox121'],
+    minifySyntax: true,
+    legalComments: 'none',
+    write: false,
+    define: { __HAS_MEDIA__: String(includeMedia), __CATALOG__: JSON.stringify(catalog) }
+  })
+  return result.outputFiles[0]!.text
+}
+
+export async function artifacts(data: ReturnType<typeof compile>) {
+  const files = new Map<string, Buffer>()
+  const clips = [...data.audio.keys()].sort()
+  const manifest = {
+    manifest_version: 3, name, description: pkg.description, version: pkg.version,
+    content_scripts: [{ matches, js: ['content.js'], run_at: 'document_idle', all_frames: false }],
+    web_accessible_resources: clips.length ? [{ resources: clips, matches }] : undefined
+  }
+  const header = [
+    '==UserScript==', '@name ' + name + ' (local)', '@namespace urn:inat-pronounce:local',
+    '@version ' + pkg.version, '@description ' + pkg.description,
+    ...matches.map(match => '@match ' + match),
+    '@grant none', '@noframes', '@run-at document-idle', '==/UserScript=='
+  ].map(line => '// ' + line + '\n').join('')
+  const speech = await bundle(data.speechOnly, false)
+  const extension = clips.length ? await bundle(data.catalog, true) : speech
+  files.set('chromium/manifest.json', Buffer.from(JSON.stringify(manifest, null, 2) + '\n'))
+  files.set('chromium/content.js', Buffer.from(extension))
+  files.set('chromium/CREDITS.txt', Buffer.from(data.credits + '\n'))
+  for (const [file, bytes] of data.audio) files.set('chromium/' + file, bytes)
+  files.set('inat-pronounce.user.js', Buffer.from(header + speech))
+  return files
+}
