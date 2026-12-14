@@ -1,4 +1,47 @@
-# Test log for 0.1.0
+# Test log
+
+## 0.1.1 · December 14, 2026
+
+### Live Firefox retest
+
+Firefox 162.0 on macOS 27.2.1 loaded `dist/firefox/manifest.json` as a temporary add-on. Firefox displayed the expected Gecko ID `{67bd5ebf-5943-4784-84fe-b77d8578a0ab}`. The final run used the unmodified build from `20e0a17` with all diagnostic indicators removed.
+
+**21 of 21 first presses passed.** Each trial started with a visible panel. After one Escape, the panel was gone, focus had returned to the initiating speaker and the URL was unchanged. Each page passed on its first activation after navigation and again after reload.
+
+| Live page | First Escape | Additional checks |
+| --- | ---: | --- |
+| [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica) | 8/8 | One heading speaker. Click, Enter, Space, Replay, Shift-click, epithet practice and completed playback after switching tabs and windows. |
+| Public observation reached from the taxon | 6/6 | Correct speaker among repeated labels. Keyboard, Slower, Shift-click and genus practice. The original scientific name link returned to California poppy. |
+| [Explore](https://www.inaturalist.org/observations) | 7/7 | Scrolling increased the speaker count from 24 to 45. Tested *Aceria cephalonea* and the newly loaded *Dolichotis patagonum*, including slow playback and dismissal after playback finished. |
+
+Firefox showed zero temporary extensions after removal. The fully loaded poppy page again had zero speakers. The tests used automated desktop input and the visible playback status. Physical keyboard use, pronunciation accuracy and signed installation remain unverified for this version.
+
+### Why the first press was missed
+
+Capturing Escape earlier and handling a lone key release fixed the simulated failures below. The first click on each newly loaded live page still reproduced the issue. With the speaker focused, Firefox reported two collapsed ranges in the document body as a selection. The first Escape reduced them to one caret. Neither keyboard event reached the panel. The next Escape worked.
+
+Opening the panel now combines multiple empty body carets into one. It checks the range boundaries without reading selected text and leaves nonempty selections and editor carets alone. A regression test reproduces an earlier shortcut handler consuming both events to clear the selection. It failed before the change and passed afterward. The live retest confirmed the fix without changing other add-ons or browser settings.
+
+To repeat the check, load the Firefox build, refresh each page, click a speaker and press Escape once before using any other shortcuts. Check the panel, speaker focus and URL. Repeat after reloading, while speech is playing and after it finishes.
+
+### Build verification
+
+With Node 24.22.3, catalog validation, type checking and all 99 automated tests passed. Mozilla's `web-ext lint` 10.10.0 reported zero errors, warnings or notices on `dist/firefox`. A clean checkout reproduced the Firefox files and unsigned XPI byte for byte. Unpacking the XPI reproduced the entire live-tested Firefox directory. Release checksums passed.
+
+### Escape regression checks
+
+The previous implementation listened on the document and skipped previously cancelled events. A simulated observation exposed three ways to lose Escape. For each row, the test opened the panel 25 times, sent one Escape and checked the panel and speaker expansion state. Counts show how often the panel closed.
+
+| Events delivered | 0.1.0 | 0.1.1 Firefox build |
+| --- | ---: | ---: |
+| Ordinary keydown and keyup | 25/25 | 25/25 |
+| Another window listener cancelled keydown | 0/25 | 25/25 |
+| A document listener stopped keydown propagation | 0/25 | 25/25 |
+| Only keyup arrived | 0/25 | 25/25 |
+
+The app tests in `tests/app.test.ts` exercise focus on the speaker and inside the panel, cancellation of playback, a second panel opened before key release, real selections, text editing and input method composition.
+
+## 0.1.0 · Previous results
 
 December 14, 2026 · macOS 27.2.1 on Apple silicon · Node 24.22.3
 
@@ -15,7 +58,7 @@ December 14, 2026 · macOS 27.2.1 on Apple silicon · Node 24.22.3
 
 The benchmark measures the add-on's frame callback, excluding the wait for a frame and subsequent painting. The test checks removed DOM controls. It does not measure heap retention. Actual layout, page styles and device speed can affect timings. The fixtures are synthetic. No saved observation data is used.
 
-## Live Firefox test, December 14, 2026
+### Live Firefox test of 0.1.0, December 14, 2026
 
 Tested commit `a81422d` on macOS 27.2.1 with Firefox 162.0. The unpacked files matched the source rebuild and release ZIP byte for byte. The command-line test profile failed to launch. Firefox's [temporary add-on loader](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) accepted the original manifest without edits.
 
@@ -30,7 +73,7 @@ Tested commit `a81422d` on macOS 27.2.1 with Firefox 162.0. The unpacked files m
 ## Before tagging a public version
 
 - Run the full README sequence in a clean checkout. Confirm checksums and compare the root manifest with the source package version.
-- Install the extracted ZIP in a test Chromium profile and install the userscript with a real Firefox manager. Keep other versions disabled. Follow the [Playwright extension guidance](https://playwright.dev/docs/chrome-extensions) for automated tests.
+- Install the extracted ZIP in a test Chromium profile, load the Firefox XPI temporarily and install the userscript with a real Firefox manager. Keep other versions disabled. Follow the [Playwright extension guidance](https://playwright.dev/docs/chrome-extensions) for automated tests.
 - Test a species, a public observation, grid replacements, hidden names becoming visible, duplicated names, alternate name ordering, Enter, Space, Shift-click, Escape, touch, 200% zoom, reload, back and forward. Click the original anchor. Verify the add-on makes no unexpected requests.
 - Repeat after disconnecting from the network. Verify a missing voice, delayed voices, and Retry. Test the previous release to confirm rollback.
 - Compare each name below on two systems with identified local voices and documented sources. Log the browser, OS, voice, convention, supporting link and verdict. An audio start event does not establish pronunciation quality.
