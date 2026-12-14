@@ -17,6 +17,19 @@ type Actions = {
   close(restoreFocus: boolean): void
 }
 
+// Firefox can expose multiple empty body carets as a selection. Some keyboard
+// shortcuts then consume both Escape events to clear it. Preserve text and
+// editor ranges, and only normalize the empty body carets when opening.
+function collapseEmptyBodyCarets() {
+  const selection = document.getSelection()
+  if (!selection || selection.rangeCount < 2 || document.body.isContentEditable) return
+  for (let i = 0; i < selection.rangeCount; i++) {
+    const range = selection.getRangeAt(i)
+    if (!range.collapsed || range.startContainer !== document.body) return
+  }
+  selection.collapseToStart()
+}
+
 export function createPanel(actions: Actions) {
   const style = element('style', speakerStyles)
   document.head.append(style)
@@ -110,6 +123,7 @@ export function createPanel(actions: Actions) {
 
   return {
     show(decision: Decision, slower: boolean, keyboard: boolean) {
+      if (host.hidden) collapseEmptyBodyCarets()
       plan = decision
       title.textContent = plan.label
       variants.hidden = plan.alternatives.length < 2

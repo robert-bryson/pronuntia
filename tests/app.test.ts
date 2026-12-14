@@ -287,3 +287,67 @@ test('one press never closes a second panel opened before key release', t => {
   assert.equal(second!.dispatchEvent(key('keydown')), true)
   assert.equal(second!.dispatchEvent(key('keyup')), true)
 })
+
+// jsdom supports one range. Firefox can report a Range selection even when
+// both of its ranges are empty carets on the document body.
+function multiRange(win: JSDOM['window'], second: Range) {
+  const first = win.document.createRange()
+  first.setStart(win.document.body, 0)
+  const ranges = [first, second]
+  const selection = {
+    get rangeCount() { return ranges.length },
+    getRangeAt(i: number) { return ranges[i]! },
+    collapseToStart() { ranges.splice(1) }
+  }
+  Object.defineProperty(win.document, 'getSelection', { value: () => selection })
+  return selection
+}
+
+test('first Escape reaches the panel when a shortcut would clear two empty body carets', t => {
+  const p = page(t, cases[1]!, win => {
+    const second = win.document.createRange()
+    second.setStart(win.document.body, 0)
+    const selection = multiRange(win, second)
+    let consumed = false
+    for (const type of ['keydown', 'keyup'] as const) {
+      win.addEventListener(type, e => {
+        if (e.key !== 'Escape') return
+        if (type === 'keydown' && selection.rangeCount > 1) {
+          selection.collapseToStart()
+          consumed = true
+        }
+        if (consumed) e.stopImmediatePropagation()
+      }, true)
+    }
+  })
+  const speaker = p.speakers()[0]!
+  speaker.focus()
+  speaker.dispatchEvent(new p.win.MouseEvent('click', { bubbles: true, detail: 1 }))
+  assert.equal(p.host().hidden, false)
+  for (const type of ['keydown', 'keyup']) {
+    speaker.dispatchEvent(new p.win.KeyboardEvent(type, { key: 'Escape', bubbles: true, composed: true }))
+  }
+  assert.equal(p.host().hidden, true, 'panel still open after the first Escape')
+  assert.equal(p.doc.activeElement, speaker)
+  assert.equal(p.cancelled, 1)
+})
+
+for (const kind of ['selected text', 'selected body child', 'editor caret'] as const) {
+  test('activating a speaker preserves a multi-range selection with ' + kind, t => {
+    const p = page(t)
+    const range = p.doc.createRange()
+    const label = p.doc.querySelector('.sciname')!
+    if (kind === 'selected text') range.selectNodeContents(label)
+    if (kind === 'selected body child') range.selectNode(p.doc.body.firstChild!)
+    if (kind === 'editor caret') {
+      const editor = p.doc.createElement('div')
+      editor.setAttribute('contenteditable', 'true')
+      p.doc.body.append(editor)
+      range.setStart(editor, 0)
+    }
+    const original = multiRange(p.win, range)
+    p.speakers()[0]!.click()
+    assert.equal(original.rangeCount, 2)
+    assert.equal(original.getRangeAt(1), range)
+  })
+}
