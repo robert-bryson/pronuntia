@@ -11,4 +11,4 @@ for (const [path, buffer] of files) {
   mkdirSync(dirname(dest), { recursive: true })
   writeFileSync(dest, buffer)
 }
-console.log('Built dist/chromium and dist/inat-pronounce.user.js with', data.audio.size, 'recordings.')
+console.log('Built dist/chromium, dist/firefox and dist/inat-pronounce.user.js with', data.audio.size, 'recordings.')

@@ -21,6 +21,23 @@ test('MV3 has only static injection on the two exact sites and no background cap
   assert.doesNotMatch(read('chromium/content.js'), /poppy-en-us-a|sdsu\.edu|SHOLT|chrome\.runtime/)
 })
 
+test('Firefox pins the Gecko identity and declares no data collection without extra permissions', () => {
+  const chromium = JSON.parse(read('chromium/manifest.json'))
+  const firefox = JSON.parse(read('firefox/manifest.json'))
+  assert.deepEqual(firefox, {
+    ...chromium,
+    browser_specific_settings: {
+      gecko: {
+        id: '{67bd5ebf-5943-4784-84fe-b77d8578a0ab}',
+        data_collection_permissions: { required: ['none'] }
+      }
+    }
+  })
+  for (const file of ['content.js', 'CREDITS.txt', 'LICENSE', 'PRIVACY.md']) {
+    assert.equal(read('firefox/' + file), read('chromium/' + file))
+  }
+})
+
 test('the metadata block comes first, without grants, requires or clips', () => {
   const script = read('inat-pronounce.user.js')
   assert.ok(script.startsWith('// ==UserScript==\n'))
@@ -32,7 +49,7 @@ test('the metadata block comes first, without grants, requires or clips', () => 
   assert.doesNotMatch(script, /@require|chrome\.runtime|new Audio\(|poppy-en-us-a|sdsu\.edu|SHOLT/)
 })
 
-for (const key of ['chromium/content.js', 'inat-pronounce.user.js']) {
+for (const key of ['chromium/content.js', 'firefox/content.js', 'inat-pronounce.user.js']) {
   test(key + ' runs without a voice, fails visibly and makes no requests', () => {
     const { window: w } = new JSDOM(cases[0]!.html, {
       runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://inaturalist.org/taxa/48225'

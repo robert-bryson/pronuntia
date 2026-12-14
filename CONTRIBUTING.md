@@ -29,6 +29,8 @@ Include browser, OS, voice name, whether offline, and a minimal synthetic label 
 
 ## Release and rollback
 
-Run checks on a clean checkout. Install both packages, smoke-test the public site, record targets and listening results, and update the release notes. Retain the previous release outside `dist/`. After review, a Git tag matching the package version with a leading `v` triggers the release workflow on GitHub. Protect release tags and restrict who can push them. The write token is used only for publishing on the tag job.
+Keep the Gecko ID `{67bd5ebf-5943-4784-84fe-b77d8578a0ab}` in [the build script](scripts/artifacts.ts) stable across releases. Review the [Firefox data collection declaration](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings) and [privacy notice](PRIVACY.md) together whenever handling of page data changes. Run `npm run build` followed by `npm run lint:firefox`. Packaging also runs this check and fails on warnings.
 
-For a bad reading, revert the record and ship a patch. For a local rollback, disable the current build, load the previous extracted Chromium folder or replace the userscript contents, then refresh the page.
+Run checks on a clean checkout. Install the Chromium extension, temporary Firefox extension and userscript one at a time, smoke-test the public site, record targets and listening results, and update the release notes. Retain the previous release outside `dist/`. After review, a Git tag matching the package version with a leading `v` triggers the release workflow on GitHub. Protect release tags and restrict who can push them. The write token is used only for publishing on the tag job.
+
+For a bad reading, revert the record and ship a patch. For a local rollback, remove the current build and refresh the page. Load the previous Chromium folder, load the previous Firefox XPI through **Load Temporary Add-on…** or replace the userscript contents. Refresh again.

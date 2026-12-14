@@ -96,15 +96,17 @@ test('unsafe, unlicensed, missing or mismatched files fail closed', () => {
   assert.throws(() => compile([{ ...draft, variants: [{ ...reviewed, clip }] }], () => { throw Error('missing') }))
 })
 
-test('MV3 exposes only the verified file to matching sites and Firefox gets no media code', async () => {
+test('both MV3 builds expose only verified files and the userscript gets no media code', async () => {
   const { artifacts } = await import('../scripts/artifacts.ts')
   const files = await artifacts(sample(clip))
-  assert.deepEqual(files.get('chromium/audio/test.wav'), wav())
-  const manifest = JSON.parse(files.get('chromium/manifest.json')!.toString())
-  assert.deepEqual(manifest.web_accessible_resources, [{
-    resources: [clip.file], matches: ['https://www.inaturalist.org/*', 'https://inaturalist.org/*']
-  }])
-  assert.match(files.get('chromium/content.js')!.toString(), /chrome\.runtime\.getURL/)
+  for (const target of ['chromium', 'firefox']) {
+    assert.deepEqual(files.get(target + '/audio/test.wav'), wav())
+    const manifest = JSON.parse(files.get(target + '/manifest.json')!.toString())
+    assert.deepEqual(manifest.web_accessible_resources, [{
+      resources: [clip.file], matches: ['https://www.inaturalist.org/*', 'https://inaturalist.org/*']
+    }])
+    assert.match(files.get(target + '/content.js')!.toString(), /chrome\.runtime\.getURL/)
+  }
   assert.doesNotMatch(files.get('inat-pronounce.user.js')!.toString(), /chrome\.runtime|test\.wav|new Audio\(/)
 })
 

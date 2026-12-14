@@ -6,23 +6,29 @@ import pkg from '../package.json' with { type: 'json' }
 
 const dir = 'dist/release/'
 mkdirSync(dir, { recursive: true })
-const manifest = JSON.parse(readFileSync('dist/chromium/manifest.json', 'utf8'))
-assert.equal(manifest.version, pkg.version)
-const resources: string[] = manifest.web_accessible_resources?.[0]?.resources ?? []
-const contents: Zippable = {}
-for (const file of ['manifest.json', 'content.js', 'CREDITS.txt', 'LICENSE', 'PRIVACY.md', ...resources]) {
-  contents[file] = readFileSync('dist/chromium/' + file)
-}
-// A fixed local calendar date avoids ZIP differences between runs/time zones.
-const archive = zipSync(contents, { level: 9, mtime: new Date(2020, 0, 1) })
-const expanded = unzipSync(archive)
-assert.deepEqual(Object.keys(expanded).sort(), Object.keys(contents).sort())
-for (const [path, bytes] of Object.entries(expanded)) {
-  assert.ok(Buffer.from(bytes).equals(readFileSync('dist/chromium/' + path)))
+
+function packageExtension(target: 'chromium' | 'firefox') {
+  const root = 'dist/' + target + '/'
+  const manifest = JSON.parse(readFileSync(root + 'manifest.json', 'utf8'))
+  assert.equal(manifest.version, pkg.version)
+  const resources: string[] = manifest.web_accessible_resources?.[0]?.resources ?? []
+  const contents: Zippable = {}
+  for (const file of ['manifest.json', 'content.js', 'CREDITS.txt', 'LICENSE', 'PRIVACY.md', ...resources]) {
+    contents[file] = readFileSync(root + file)
+  }
+  // A fixed local calendar date avoids ZIP differences between runs/time zones.
+  const archive = zipSync(contents, { level: 9, mtime: new Date(2020, 0, 1) })
+  const expanded = unzipSync(archive)
+  assert.deepEqual(Object.keys(expanded).sort(), Object.keys(contents).sort())
+  for (const [path, bytes] of Object.entries(expanded)) {
+    assert.ok(Buffer.from(bytes).equals(readFileSync(root + path)))
+  }
+  return archive
 }
 
 const files = new Map([
-  ['inat-pronounce-' + pkg.version + '-chromium.zip', archive],
+  ['inat-pronounce-' + pkg.version + '-chromium.zip', packageExtension('chromium')],
+  ['inat-pronounce-' + pkg.version + '-firefox.xpi', packageExtension('firefox')],
   ['inat-pronounce.user.js', readFileSync('dist/inat-pronounce.user.js')],
   ['CREDITS.txt', readFileSync('dist/chromium/CREDITS.txt')],
   ['LICENSE', readFileSync('LICENSE')],
@@ -36,4 +42,4 @@ for (const [name, bytes] of files) {
   sums.push(createHash('sha256').update(bytes).digest('hex') + '  ' + name)
 }
 writeFileSync(dir + 'SHA256SUMS', sums.join('\n') + '\n')
-console.log('Verified ZIP contents. Wrote release assets and SHA256SUMS to ' + dir)
+console.log('Verified Chromium ZIP and unsigned Firefox XPI. Wrote release assets and SHA256SUMS to ' + dir)

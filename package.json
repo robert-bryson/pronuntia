@@ -1,18 +1,21 @@
 {
   "name": "inat-pronounce",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "MIT",
   "description": "Listen to scientific names on iNaturalist with local English speech.",
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "validate": "node scripts/validate.ts",
     "test": "node --test tests/*.test.ts",
     "build": "node scripts/build.ts",
+    "lint:firefox": "web-ext lint --source-dir dist/firefox --artifacts-dir dist/web-ext --warnings-as-errors",
     "test:browser": "npm run build && node --test tests/browser.ts",
-    "package": "npm run typecheck && npm run build && node scripts/package.ts"
+    "package": "npm run typecheck && npm run build && npm run lint:firefox && node scripts/package.ts"
   },
   "devDependencies": {
     "@types/jsdom": "28.0.3",
@@ -23,6 +26,7 @@
     "fflate": "0.8.3",
     "jsdom": "29.1.1",
     "playwright": "1.65.2",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "web-ext": "10.10.0"
   }
 }

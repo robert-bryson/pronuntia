@@ -1,6 +1,6 @@
 # Pronounce for iNaturalist
 
-Hear the scientific name beside a taxon, observation or matching grid card. The 0.1.0 personal build works without an account, API key or server. It uses a local English speech voice. Pronunciations are estimates.
+Hear the scientific name beside a taxon, observation or matching grid card. The 0.1.1 personal build works without an account, API key or server. It uses a local English speech voice. Pronunciations are estimates.
 
 ## Try it
 
@@ -13,7 +13,14 @@ Open [the listening demo](fixtures/demo.html) in a browser with the build presen
 3. Choose **Load unpacked** and select the folder containing `manifest.json`.
 4. Refresh [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica). Select the speaker next to *Eschscholzia californica*.
 
-### Firefox userscript
+### Firefox extension
+
+1. Open `about:debugging#/runtime/this-firefox` in desktop Firefox.
+2. Choose **Load Temporary Add-on…** and select `dist/firefox/manifest.json` or the unsigned Firefox XPI from `dist/release/`.
+3. Refresh [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica). Activate the speaker, press Escape once, then press Enter to play again.
+4. Choose **Remove** on the extension's debugging card when finished. Firefox also removes [temporary add-ons](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) at restart.
+
+### Firefox userscript alternative
 
 In a userscript manager such as Violentmonkey, create a script, replace the entire editor contents with `dist/inat-pronounce.user.js`, save and reload the site. Keep the metadata header. Only enable one copy at a time. Disable the earlier prototype if present. See [tested targets](docs/TESTED.md) for installation coverage.
 
@@ -36,12 +43,15 @@ npm run validate
 npm run typecheck
 npm test
 npm run build
+npm run lint:firefox
 npx --no-install playwright install chromium firefox
 npm run test:browser
 npm run package
 ```
 
-The build replaces the generated `dist/` folder. Load `dist/chromium` directly during development, then reload the extension and refresh the site after each rebuild. Replace the userscript manually after a change. The versioned ZIP, userscript, notices, test matrix and SHA-256 checksums are in `dist/release/`. Store the previous release elsewhere before rebuilding. There are no automatic updates.
+The build replaces the generated `dist/` folder. Store the previous release elsewhere before rebuilding. During development, load `dist/chromium` or `dist/firefox/manifest.json`, then reload the extension and refresh the site after each rebuild. Replace the userscript manually after a change. There are no automatic updates.
+
+`npm run package` builds both extensions, checks the Firefox files with Mozilla's `web-ext lint` and verifies the contents of both archives. Find the Chromium ZIP, unsigned Firefox XPI, userscript, notices, test log and SHA-256 checksums in `dist/release/`.
 
 ### How matching works
 
@@ -49,7 +59,7 @@ The [page adapter](src/inat/extract.ts) reads only scoped scientific labels. It 
 
 The [resolver](src/core/resolve.ts) requires exact spelling and ID plus any known rank. With no ID, a unique spelling and rank must explicitly permit name-only selection. Conflicting evidence means raw speech. The [catalog compiler](scripts/catalog.ts) strips drafts, notes and review metadata from the generated indexes. The current poppy draft is an example for editors. No approved reading or recording is included in this build.
 
-The [controller](src/audio/controller.ts) gives each request an owner, ignores stale events and handles delayed voices, timeouts and one fallback from eligible media. The [practice panel](src/ui/panel.ts) lives in a shadow root. Both packages use the same TypeScript entry point. The userscript never gets recordings.
+The [controller](src/audio/controller.ts) gives each request an owner, ignores stale events and handles delayed voices, timeouts and one fallback from eligible media. The [practice panel](src/ui/panel.ts) lives in a shadow root. All three builds use the same TypeScript entry point. The userscript never gets recordings.
 
 ## Maintain and release
 

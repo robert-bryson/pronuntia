@@ -6,6 +6,11 @@ import type { Catalog } from '../src/core/resolve.ts'
 
 const matches = ['https://www.inaturalist.org/*', 'https://inaturalist.org/*']
 const name = 'Pronounce for iNaturalist'
+// This ID identifies the same add-on across builds and future signed releases.
+const gecko = {
+  id: '{67bd5ebf-5943-4784-84fe-b77d8578a0ab}',
+  data_collection_permissions: { required: ['none'] }
+}
 
 async function bundle(catalog: Catalog, includeMedia: boolean) {
   const result = await build({
@@ -38,13 +43,21 @@ export async function artifacts(data: ReturnType<typeof compile>) {
   ].map(line => '// ' + line + '\n').join('')
   const speech = await bundle(data.speechOnly, false)
   const extension = clips.length ? await bundle(data.catalog, true) : speech
-  files.set('chromium/manifest.json', Buffer.from(JSON.stringify(manifest, null, 2) + '\n'))
-  files.set('chromium/content.js', Buffer.from(extension))
-  files.set('chromium/CREDITS.txt', Buffer.from(data.credits + '\n'))
-  for (const [file, bytes] of data.audio) files.set('chromium/' + file, bytes)
   const license = readFileSync('LICENSE')
-  files.set('chromium/LICENSE', license)
-  files.set('chromium/PRIVACY.md', readFileSync('PRIVACY.md'))
+  const privacy = readFileSync('PRIVACY.md')
+  const targets = {
+    chromium: manifest,
+    firefox: { ...manifest, browser_specific_settings: { gecko } }
+  }
+  for (const [target, config] of Object.entries(targets)) {
+    const prefix = target + '/'
+    files.set(prefix + 'manifest.json', Buffer.from(JSON.stringify(config, null, 2) + '\n'))
+    files.set(prefix + 'content.js', Buffer.from(extension))
+    files.set(prefix + 'CREDITS.txt', Buffer.from(data.credits + '\n'))
+    files.set(prefix + 'LICENSE', license)
+    files.set(prefix + 'PRIVACY.md', privacy)
+    for (const [file, bytes] of data.audio) files.set(prefix + file, bytes)
+  }
   files.set('inat-pronounce.user.js', Buffer.from(header + '/*\n' + license.toString() + '*/\n' + speech))
   return files
 }
