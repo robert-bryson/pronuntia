@@ -1,0 +1,178 @@
+import { test, type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { JSDOM } from 'jsdom'
+import { build } from 'esbuild'
+import cases from '../fixtures/dom-cases.json' with { type: 'json' }
+
+const bundle = (await build({
+  entryPoints: ['src/main.ts'], bundle: true, write: false, format: 'iife',
+  define: { __CATALOG__: '{"byId":{},"byName":{}}', __HAS_MEDIA__: 'false' }
+})).outputFiles[0]!.text
+
+function page(t: TestContext, sample = cases[1]!) {
+  const { window: win } = new JSDOM(sample.html, {
+    url: 'https://www.inaturalist.org' + sample.path, runScripts: 'outside-only', pretendToBeVisual: true
+  })
+  t.after(() => { win.dispatchEvent(new win.Event('pagehide')); win.close() })
+  const doc = win.document
+  const plays: SpeechSynthesisUtterance[] = []
+  let cancelled = 0
+  const voices = [{ localService: true, lang: 'en-US' }]
+  const api = Object.assign(new win.EventTarget(), {
+    getVoices: () => voices,
+    speak(u: SpeechSynthesisUtterance) { plays.push(u); u.onstart?.(new win.Event('start') as SpeechSynthesisEvent) },
+    cancel() { cancelled++ }
+  })
+  Object.assign(win, {
+    speechSynthesis: api,
+    SpeechSynthesisUtterance: class {
+      text: string
+      constructor(text: string) { this.text = text }
+    }
+  })
+  const inject = () => win.eval(bundle)
+  inject()
+  const speakers = () => [...doc.querySelectorAll<HTMLButtonElement>('[aria-label^="Pronounce "]')]
+  const host = () => doc.getElementById('inat-pronounce-panel')!
+  const panel = () => host().shadowRoot!
+  const button = (label: string) => [...panel().querySelectorAll('button')].find(b => b.textContent === label)!
+  const frame = () => new Promise<void>(done => win.requestAnimationFrame(() => win.requestAnimationFrame(() => done())))
+  return { win, doc, plays, api, voices, speakers, host, panel, button, frame, inject, get cancelled() { return cancelled } }
+}
+
+for (const sample of cases.slice(0, 2)) {
+  test('one click plays only the label, keeping the original link on ' + sample.case, t => {
+    const p = page(t, sample)
+    p.inject()
+    assert.equal(p.speakers().length, 1)
+    const speaker = p.speakers()[0]!
+    const label = p.doc.querySelector('.sciname')!
+    assert.equal(label.nextElementSibling, speaker)
+    assert.equal(speaker.closest('a'), null)
+    const name = label.textContent
+    assert.equal(speaker.getAttribute('aria-label'), 'Pronounce ' + name)
+    const href = p.win.location.href
+    speaker.click()
+    assert.equal(p.plays[0]?.text, name)
+    assert.equal(p.plays[0]?.rate, 0.9)
+    assert.equal(p.win.location.href, href)
+    assert.equal(speaker.getAttribute('aria-expanded'), 'true')
+    assert.equal(speaker.getAttribute('aria-controls'), p.host().id)
+    assert.match(p.panel().querySelector('[role=status]')!.textContent, /Synthesized estimate/)
+  })
+}
+
+test('reused nodes, changed links, hidden ancestors and detached labels invalidate active controls', async t => {
+  const p = page(t)
+  const label = p.doc.querySelector('.sciname')!
+  const speaker = p.speakers()[0]!
+  speaker.click()
+  label.firstChild!.nodeValue = 'Rosa californica'
+  await p.frame()
+  assert.equal(p.host().hidden, true)
+  assert.equal(p.cancelled, 1)
+  assert.equal(speaker.getAttribute('aria-label'), 'Pronounce Rosa californica')
+  speaker.click()
+  assert.equal(p.plays.at(-1)?.text, 'Rosa californica')
+  label.setAttribute('href', '/taxa/200')
+  await p.frame()
+  assert.equal(p.host().hidden, true)
+  const parent = label.parentElement!
+  parent.hidden = true
+  await p.frame()
+  assert.equal(p.speakers().length, 0)
+  parent.hidden = false
+  await p.frame()
+  assert.equal(p.speakers().length, 1)
+  label.remove()
+  await p.frame()
+  assert.equal(p.speakers().length, 0)
+  parent.append(label)
+  await p.frame()
+  assert.equal(p.speakers().length, 1)
+  label.className = ''
+  await p.frame()
+  assert.equal(p.speakers().length, 0)
+})
+
+test('activation sees synchronous changes and skips a label that is no longer eligible', t => {
+  const p = page(t)
+  const label = p.doc.querySelector('.sciname')!
+  const speaker = p.speakers()[0]!
+  label.textContent = 'Danaus plexippus'
+  speaker.click()
+  assert.equal(p.plays.at(-1)?.text, 'Danaus plexippus')
+  label.setAttribute('hidden', '')
+  speaker.click()
+  assert.equal(p.plays.length, 1)
+  assert.equal(p.host().hidden, true)
+})
+
+test('wrapping links, repeated labels, pagehide and pageshow preserve one speaker per source', async t => {
+  const p = page(t, cases[4]!)
+  assert.equal(p.speakers().length, 2)
+  assert.equal(p.speakers()[0]!.previousElementSibling?.tagName, 'A')
+  p.speakers()[0]!.click()
+  p.speakers()[1]!.click()
+  assert.equal(p.speakers()[0]!.getAttribute('aria-expanded'), 'false')
+  p.win.dispatchEvent(new p.win.Event('pagehide'))
+  assert.equal(p.cancelled, 2)
+  assert.equal(p.speakers().length, 0)
+  p.win.dispatchEvent(new p.win.Event('pageshow'))
+  await p.frame()
+  assert.equal(p.speakers().length, 2)
+  p.speakers()[1]!.click()
+  p.win.history.pushState(null, '', '/taxa/42')
+  p.win.dispatchEvent(new p.win.Event('popstate'))
+  await p.frame()
+  assert.equal(p.host().hidden, true)
+  assert.equal(p.speakers().length, 2)
+})
+
+test('slow shortcut, practice, replay, keyboard dismissal and focus restoration', t => {
+  const p = page(t)
+  const speaker = p.speakers()[0]!
+  const focus = p.doc.body
+  speaker.dispatchEvent(new p.win.MouseEvent('click', { shiftKey: true, bubbles: true, detail: 1 }))
+  assert.equal(p.doc.activeElement, focus)
+  assert.equal(p.plays[0]?.rate, 0.62)
+  p.button('Quercus').click()
+  p.button('Slower').click()
+  p.button('Replay').click()
+  assert.deepEqual(p.plays.slice(1).map(u => [u.text, u.rate]), [
+    ['Quercus', 0.9], ['Quercus agrifolia', 0.62], ['Quercus agrifolia', 0.9]
+  ])
+  speaker.focus()
+  speaker.click()
+  assert.equal(p.panel().activeElement, p.button('Replay'))
+  p.button('Replay').dispatchEvent(new p.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+  assert.equal(p.host().hidden, true)
+  assert.equal(speaker.getAttribute('aria-expanded'), 'false')
+  assert.equal(p.doc.activeElement, speaker)
+})
+
+test('Retry becomes usable when local voices arrive and repeats the chosen word', t => {
+  const p = page(t)
+  p.voices.length = 0
+  p.api.dispatchEvent(new p.win.Event('voiceschanged'))
+  p.speakers()[0]!.click()
+  p.button('agrifolia').click()
+  assert.equal(p.button('Retry').disabled, true)
+  assert.equal(p.plays.length, 0)
+  p.voices.push({ localService: true, lang: 'en-GB' })
+  p.api.dispatchEvent(new p.win.Event('voiceschanged'))
+  assert.equal(p.button('Retry').disabled, false)
+  p.button('Retry').click()
+  assert.equal(p.plays.at(-1)?.text, 'agrifolia')
+  p.button('Close').click()
+  assert.equal(p.host().hidden, true)
+})
+
+test('a change before animation frame cannot replay a stale identity', t => {
+  const p = page(t)
+  p.speakers()[0]!.click()
+  p.doc.querySelector('.sciname')!.textContent = 'Salvia apiana'
+  p.button('Replay').click()
+  assert.equal(p.host().hidden, true)
+  assert.equal(p.plays.length, 1)
+})
