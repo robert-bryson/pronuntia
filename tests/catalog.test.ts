@@ -1,8 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import draft from '../catalog/entries/48225-eschscholzia-californica.json' with { type: 'json' }
-import { compile } from '../scripts/catalog.ts'
+import { draft } from '../fixtures/catalog.ts'
+import { createHash } from 'node:crypto'
+import { JSDOM } from 'jsdom'
+import cases from '../fixtures/dom-cases.json' with { type: 'json' }
+import { compile, loadCatalog } from '../scripts/catalog.ts'
 import { resolve } from '../src/core/resolve.ts'
+
+test('every entry in the working catalog validates before release', () => {
+  assert.doesNotThrow(() => loadCatalog())
+})
 
 const base = draft.variants[0]!
 const reviewed = { ...base, id: 'sample', primary: true, state: 'reviewed', reviewedBy: 'Test reviewer',
@@ -42,7 +49,6 @@ for (const [name, entries] of Object.entries({
   'unrelated practice hint': [{ ...draft, variants: [{ ...base, words: [{word:'Pinus',hint:'x',speakAs:'y'}] }] }]
 })) test('catalog rejects ' + name, () => assert.throws(() => compile(entries)))
 
-import { createHash } from 'node:crypto'
 
 // Short silent PCM test vector. Never written to the project or shipped.
 function wav() {
@@ -88,4 +94,69 @@ test('unsafe, unlicensed, missing or mismatched files fail closed', () => {
   const corrupt = Buffer.alloc(1644)
   assert.throws(() => sample({ ...clip, sha256: createHash('sha256').update(corrupt).digest('hex') }, corrupt))
   assert.throws(() => compile([{ ...draft, variants: [{ ...reviewed, clip }] }], () => { throw Error('missing') }))
+})
+
+test('MV3 exposes only the verified file to matching sites and Firefox gets no media code', async () => {
+  const { artifacts } = await import('../scripts/artifacts.ts')
+  const files = await artifacts(sample(clip))
+  assert.deepEqual(files.get('chromium/audio/test.wav'), wav())
+  const manifest = JSON.parse(files.get('chromium/manifest.json')!.toString())
+  assert.deepEqual(manifest.web_accessible_resources, [{
+    resources: [clip.file], matches: ['https://www.inaturalist.org/*', 'https://inaturalist.org/*']
+  }])
+  assert.match(files.get('chromium/content.js')!.toString(), /chrome\.runtime\.getURL/)
+  assert.doesNotMatch(files.get('inat-pronounce.user.js')!.toString(), /chrome\.runtime|test\.wav|new Audio\(/)
+})
+
+test('recording failure switches to the reviewed estimate and choices keep the correct guide', async () => {
+  const { artifacts } = await import('../scripts/artifacts.ts')
+  const pack = compile([{ ...record, variants: [{ ...reviewed, clip }, alternate] }], wav)
+  const js = (await artifacts(pack)).get('chromium/content.js')!
+  const { window: win } = new JSDOM(cases[0]!.html, {
+    runScripts: 'outside-only', url: 'https://www.inaturalist.org/taxa/48225', pretendToBeVisual: true
+  })
+  const played: string[] = []
+  const api = Object.assign(new win.EventTarget(), {
+    getVoices: () => [{ lang: 'en-US', localService: true }],
+    speak: (item: { text: string }) => played.push(item.text),
+    cancel() {}
+  })
+  let reject!: (reason: Error) => void
+  Object.assign(win, {
+    chrome: { runtime: { getURL: (path: string) => 'chrome-extension://id/' + path } },
+    Audio: class {
+      constructor(url: string) { played.push(url) }
+      play() { return new Promise((_, fail) => { reject = fail }) }
+      pause() {}
+      removeAttribute() {}
+      load() {}
+    },
+    speechSynthesis: api,
+    SpeechSynthesisUtterance: class {
+      text: string
+      constructor(text: string) { this.text = text }
+    }
+  })
+  win.eval(js.toString())
+  const panel = win.document.querySelector('[role=region]')!.shadowRoot!
+  const status = panel.querySelector('[role=status]')!
+  win.document.querySelector('button')!.click()
+  assert.match(status.textContent!, /Recording/)
+  assert.equal(panel.querySelector('a')?.textContent, 'Test fixture')
+  assert.deepEqual(played, ['chrome-extension://id/audio/test.wav'])
+  reject(new Error('decode failed'))
+  await Promise.resolve()
+  assert.match(status.textContent!, /reviewed guide \(estimate\)/)
+  assert.equal(played[1], reviewed.speakAs)
+  const select = panel.querySelector('select')!
+  assert.equal(select.options.length, 2)
+  select.value = 'alt'
+  select.dispatchEvent(new win.Event('change'))
+  assert.equal(played[2], alternate.speakAs)
+  const guide = panel.querySelector('a')!
+  assert.equal(guide.href, 'https://example.org/two')
+  assert.equal(guide.rel, 'noopener noreferrer')
+  assert.equal(guide.target, '_blank')
+  win.dispatchEvent(new win.Event('pagehide'))
+  win.close()
 })

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import pkg from '../package.json' with { type: 'json' }
 import type { compile } from './catalog.ts'
@@ -33,7 +34,7 @@ export async function artifacts(data: ReturnType<typeof compile>) {
     '==UserScript==', '@name ' + name + ' (local)', '@namespace urn:inat-pronounce:local',
     '@version ' + pkg.version, '@description ' + pkg.description,
     ...matches.map(match => '@match ' + match),
-    '@grant none', '@noframes', '@run-at document-idle', '==/UserScript=='
+    '@license MIT', '@grant none', '@noframes', '@run-at document-idle', '==/UserScript=='
   ].map(line => '// ' + line + '\n').join('')
   const speech = await bundle(data.speechOnly, false)
   const extension = clips.length ? await bundle(data.catalog, true) : speech
@@ -41,6 +42,9 @@ export async function artifacts(data: ReturnType<typeof compile>) {
   files.set('chromium/content.js', Buffer.from(extension))
   files.set('chromium/CREDITS.txt', Buffer.from(data.credits + '\n'))
   for (const [file, bytes] of data.audio) files.set('chromium/' + file, bytes)
-  files.set('inat-pronounce.user.js', Buffer.from(header + speech))
+  const license = readFileSync('LICENSE')
+  files.set('chromium/LICENSE', license)
+  files.set('chromium/PRIVACY.md', readFileSync('PRIVACY.md'))
+  files.set('inat-pronounce.user.js', Buffer.from(header + '/*\n' + license.toString() + '*/\n' + speech))
   return files
 }

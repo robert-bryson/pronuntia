@@ -1,0 +1,49 @@
+name: Suggest a pronunciation
+description: Propose a documented reading or a regional alternative
+title: "[Reading] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share only public taxon pages and source links. Leave out observation links,
+        personal locations, private contact details and third-party audio files.
+  - type: input
+    id: taxon
+    attributes:
+      label: iNaturalist taxon URL
+      placeholder: https://www.inaturalist.org/taxa/48225-Eschscholzia-californica
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Full scientific name and rank
+      description: Include all epithets and any hybrid sign.
+    validations:
+      required: true
+  - type: input
+    id: convention
+    attributes:
+      label: Locale and pronunciation convention
+      placeholder: en-US, botanical English
+    validations:
+      required: true
+  - type: input
+    id: hint
+    attributes:
+      label: Written stress guide
+      description: Capitalize stressed syllables. Use plain text.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Supporting references
+      description: Cite public HTTPS guides. Describe regional differences or other accepted readings.
+    validations:
+      required: true
+  - type: textarea
+    id: trials
+    attributes:
+      label: Optional speech text and listening results
+      description: Include voice names and what you heard. Avoid personal information.

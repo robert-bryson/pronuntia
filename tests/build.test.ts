@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { artifacts } from '../scripts/artifacts.ts'
 import { compile } from '../scripts/catalog.ts'
-import draft from '../catalog/entries/48225-eschscholzia-californica.json' with { type: 'json' }
+import { draft } from '../fixtures/catalog.ts'
 import cases from '../fixtures/dom-cases.json' with { type: 'json' }
 import pkg from '../package.json' with { type: 'json' }
 

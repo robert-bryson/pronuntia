@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pronounce for iNaturalist · Listening practice</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; padding: clamp(18px,5vw,72px) 20px 310px; color: #203e30; font: 16px/1.5 system-ui,sans-serif; background: #f6f6ee; }
+  main { max-width: 680px; margin: auto }
+  header, .heading, li { display: flex; align-items: center; gap: 14px }
+  header { justify-content: space-between; padding: 0 0 16px; border-bottom: 1px solid #cad6c9; font-weight: 650; font-size: 14px }
+  .heading { gap: 9px }
+  .heading svg { width: 26px; flex: none }
+  small, .no { font-size: 11px; font-weight: 650; letter-spacing:.1em; text-transform: uppercase; color:#526b5d }
+  h1 { margin: 28px 0 8px; font: normal clamp(34px,5vw,48px)/1.1 Georgia,serif; letter-spacing: -.03em }
+  p { color: #4c6054; margin: 0; max-width: 58ch }
+  ol { list-style: none; padding: 0; margin: 26px 0 16px; border: 1px solid #d3ddcf; border-radius: 18px; background: white }
+  li { padding: 18px clamp(14px,3vw,26px); flex-wrap: wrap; column-gap: 20px; row-gap: 3px }
+  li+li { border-top: 1px solid #e1e7df }
+  .comname { flex: 1 1 170px; font-weight: 550 }
+  .sciname { font: italic 19px/1.5 Georgia, serif; vertical-align: middle }
+  .rank { font-style: normal; font-size: .85em }
+  .no { color: #697d70; font-variant-numeric: tabular-nums }
+  footer { font-size: 14px; color: #596f5e }
+  @media(max-width:600px) {
+    li { display: grid; grid-template-columns: 1fr; gap: 2px }
+    .no { display:none }
+    .sciname { font-size: 17px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header><span class="heading"><svg viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="#1c6541" d="M15 30V16h2v14zM16 29Q6 30 4 19q11 1 12 10m1-4q0-9 11-10-1 9-11 10"/>
+    <path fill="#e88a1c" d="M4 4q7-1 12 4Q20 2 28 4q-1 14-12 15Q5 18 4 4"/>
+    <path fill="#f6b83f" d="M9 5q6-5 14 0-1 9-7 14Q10 14 9 5"/>
+  </svg>Pronounce for iNaturalist</span><small>Local demo</small></header>
+  <h1>Listen to scientific names</h1>
+  <p>Choose a speaker to hear the full name. Use Slower to repeat it or practice one word at a time.</p>
+  <ol>
+    <li><span class="no">01</span><span class="comname">California poppy</span><span class="SplitTaxon taxon species"><span class="sciname">Eschscholzia californica</span></span></li>
+    <li><span class="no">02</span><span class="comname">White sage</span><span class="SplitTaxon taxon species"><span class="sciname">Salvia apiana</span></span></li>
+    <li><span class="no">03</span><span class="comname">Coast live oak</span><span class="SplitTaxon taxon species"><span class="sciname">Quercus agrifolia</span></span></li>
+    <li><span class="no">04</span><span class="comname">Monarch</span><span class="SplitTaxon taxon species"><span class="sciname">Danaus plexippus</span></span></li>
+    <li><span class="no">05</span><span class="comname">Chamise</span><span class="SplitTaxon taxon species"><span class="sciname">Adenostoma fasciculatum</span></span></li>
+  </ol>
+  <footer>Shift-click plays slowly. Escape stops audio and closes the panel. Readings are estimates from a local English voice.</footer>
+  <p id="missing">Build the extension with <code>npm run build</code> first.</p>
+</main>
+<script src="../dist/chromium/content.js" onload="document.getElementById('missing').remove()"></script>
+</body>
+</html>
