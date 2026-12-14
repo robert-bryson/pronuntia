@@ -1,5 +1,5 @@
 import { extract, labels, type Extraction } from './extract.ts'
-import { speaker, speakerSelector } from '../ui/controls.ts'
+import { panelId, speaker, speakerSelector } from '../ui/controls.ts'
 
 export type Match = Extract<Extraction, { kind: 'candidate' }>
 export type Binding = { label: Element; control: HTMLButtonElement; match: Match }
@@ -32,10 +32,8 @@ export function observe(
   function read(label: Element, url: URL) {
     const result = label.isConnected ? extract(label, url) : null
     const anchor = label.closest('a') ?? label
-    const control = bindings.get(label)?.control
-    const align = result?.kind === 'candidate' && (anchor.nextElementSibling === control
-      ? control.hasAttribute('data-align')
-      : ['block', 'table', 'flow-root', 'flex'].includes(getComputedStyle(anchor).display))
+    const align = result?.kind === 'candidate' &&
+      ['block', 'table', 'flow-root', 'flex'].includes(getComputedStyle(anchor).display)
     return { label, result, anchor, align }
   }
 
@@ -68,7 +66,14 @@ export function observe(
     return binding
   }
 
+  function resetAlignment(label: Element) {
+    // Read the site's own display state. Our inline layout rule can otherwise
+    // override a newly hidden name and keep its control alive.
+    bindings.get(label)?.control.removeAttribute('data-align')
+  }
+
   function refresh(label: Element) {
+    resetAlignment(label)
     return reconcile(read(label, new URL(location.href)))
   }
 
@@ -76,20 +81,28 @@ export function observe(
     if (node.matches('.sciname') || bindings.has(node)) dirty.add(node)
     const label = owners.get(node)
     if (label) dirty.add(label)
+    else if (node.matches(speakerSelector) && node.getAttribute('aria-controls') === panelId) {
+      // Virtualized lists may clone a decorated card, including a dead button.
+      node.remove()
+    }
+  }
+
+  function inspect(root: Element) {
+    collect(root)
+    root.querySelectorAll('.sciname, ' + speakerSelector).forEach(collect)
   }
 
   function flush() {
     frame = 0
-    // Only walk outermost dirty subtrees, including detached ones. The source
-    // of a removed speaker might still be attached (or vice versa).
+    // Only walk outermost dirty subtrees.
     for (const root of roots) {
       let ancestor = root.parentElement
       while (ancestor && !roots.has(ancestor)) ancestor = ancestor.parentElement
       if (ancestor) continue
-      collect(root)
-      root.querySelectorAll('.sciname, ' + speakerSelector).forEach(collect)
+      inspect(root)
     }
     roots.clear()
+    dirty.forEach(resetAlignment)
     // Complete visibility reads before inserting any controls.
     const changes = [...dirty].map(label => read(label, page))
     dirty.clear()
@@ -125,7 +138,11 @@ export function observe(
           // Ignore removals made by detach(), and moves of our own button.
           if (child.matches(speakerSelector)) {
             if (!child.isConnected) collect(child)
-          } else roots.add(child)
+          } else {
+            // Snapshot removed sources now. The site can empty a detached
+            // subtree before the next animation frame.
+            inspect(child)
+          }
         }
       }
       const label = target.closest('.sciname')

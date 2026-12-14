@@ -176,3 +176,43 @@ test('a change before animation frame cannot replay a stale identity', t => {
   assert.equal(p.host().hidden, true)
   assert.equal(p.plays.length, 1)
 })
+
+test('cloning an already enhanced card does not duplicate the control', async t => {
+  const p = page(t, cases[22]!)
+  const card = p.doc.querySelector('.ObservationsGridItem')!
+  card.after(card.cloneNode(true))
+  await p.frame()
+  assert.equal(p.speakers().length, 2)
+  p.speakers()[1]!.click()
+  assert.equal(p.plays.at(-1)?.text, 'Salvia apiana')
+})
+
+test('Explore can toggle a previously block-level name or change rank without losing the link', async t => {
+  const p = page(t, cases[21]!)
+  const label = p.doc.querySelector('a')!
+  assert.equal(p.speakers().length, 1)
+  assert.equal(p.speakers()[0]?.previousElementSibling, label)
+  label.style.display = 'none'
+  await p.frame()
+  assert.equal(p.speakers().length, 0)
+  label.style.display = 'block'
+  await p.frame()
+  assert.equal(p.speakers().length, 1)
+  p.speakers()[0]!.click()
+  label.parentElement!.className = 'taxon genus'
+  await p.frame()
+  assert.equal(p.host().hidden, true)
+  assert.equal(label.getAttribute('href'), '/observations/101')
+})
+
+test('a removed subtree cleared before the frame cannot retain the active panel', async t => {
+  const p = page(t, cases[22]!)
+  p.speakers()[0]!.click()
+  const card = p.doc.querySelector('.ObservationsGridItem')!
+  card.remove()
+  await Promise.resolve()
+  card.replaceChildren()
+  await p.frame()
+  assert.equal(p.host().hidden, true)
+  assert.equal(p.cancelled, 1)
+})
