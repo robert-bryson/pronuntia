@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.DS_Store
+.env*
+*.local.*
+*.mp3
+*.ogg
+*.m4a
+*.wav
