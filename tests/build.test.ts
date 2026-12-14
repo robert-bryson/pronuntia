@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom'
 import { artifacts } from '../scripts/artifacts.ts'
 import { compile } from '../scripts/catalog.ts'
 import { draft } from '../fixtures/catalog.ts'
-import cases from '../fixtures/dom-cases.json' with { type: 'json' }
+import { poppyHeading } from '../fixtures/dom.ts'
 import pkg from '../package.json' with { type: 'json' }
 
 const files = await artifacts(compile([draft]))
@@ -53,7 +53,7 @@ test('the metadata block comes first, without grants, requires or clips', () => 
 
 for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.js']) {
   test(key + ' runs without a voice, fails visibly and makes no requests', () => {
-    const { window: w } = new JSDOM(cases[0]!.html, {
+    const { window: w } = new JSDOM(poppyHeading.html, {
       runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://inaturalist.org/taxa/48225'
     })
     const calls: string[] = []

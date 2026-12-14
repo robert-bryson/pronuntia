@@ -1,83 +1,95 @@
-# Test log
+# Pronuntia test log
 
-## 0.1.1 · December 14, 2026
+## 0.1.2 desktop preview
 
-### Live Firefox retest
+December 14, 2026. The test computer ran macOS 27.2.1 on Apple silicon. The command-line tests used Node.js 24.22.3.
 
-Firefox 162.0 on macOS 27.2.1 loaded `dist/firefox/manifest.json` as a temporary add-on. Firefox displayed the expected Gecko ID `{67bd5ebf-5943-4784-84fe-b77d8578a0ab}`. The final run used the unmodified build from `20e0a17` with all diagnostic indicators removed.
+| Check | Result |
+| --- | --- |
+| Catalog | Passed. The build includes no reviewed records or recordings. Audio tests used a synthetic WAV file. |
+| TypeScript and Node tests | Type checking passed. All 128 tests passed, including 30 page examples and 16 lookup cases. |
+| Firefox package | `web-ext lint` 10.10.0 reported zero errors, warnings, and notices. The build verified the extracted ZIP and XPI against their input files. |
+| Repeat build | Passed. A fresh export of the Git tree with a clean dependency installation produced byte-identical build files. All eight release checksums passed. |
+| In-app desktop browser, synthetic pages | Passed. The generated Firefox content script ran as a page script. Enter opened California poppy and focused Replay. Playback reported Finished. A separate site control received both Escape events and kept focus. Escape on Replay closed the panel and returned focus to the speaker. |
+| In-app desktop browser, grid | Passed. Opening a disclosure added the *Ardea herodias* speaker. Shift-click started slow playback. Closing the disclosure removed the control and panel. |
+| In-app desktop browser, generated userscript | Passed. After 100 card replacements, 500 speakers remained. Removed cards had zero speakers. The counter found zero full scans. The 95th percentile was 0.20 ms per update. |
+| Playwright 1.65.2 | Blocked. Chromium and Firefox exited with `SIGABRT` at launch in the macOS sandbox. None of the three tests reached a page. They remain enabled in CI. |
+| Installed extensions and userscript manager | Pending for this build. No live iNaturalist installation or pronunciation quality test was part of this run. |
 
-**21 of 21 first presses passed.** Each trial started with a visible panel. After one Escape, the panel was gone, focus had returned to the initiating speaker and the URL was unchanged. Each page passed on its first activation after navigation and again after reload.
+### Coverage
 
-| Live page | First Escape | Additional checks |
+Run `npm run test:coverage` to repeat the Node tests with coverage. Both runs used the same Node version and source filters.
+
+| Revision | Tests passed | Lines | Branches | Functions |
+| --- | ---: | ---: | ---: | ---: |
+| `ad8fb9a` | 99 | 96.83% | 94.23% | 92.59% |
+| 0.1.2 | 128 | 100.00% | 97.24% | 100.00% |
+
+Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. The new tests also import the browser audio adapter. For the original eight modules alone, branch coverage rose from 94.23% to 97.14%.
+
+Node does not attribute the bundled UI, observer, and startup code to their original files. The report also excludes separate build commands. These percentages apply only to the measured modules.
+
+### Performance method
+
+Run `npm run build`. Open `fixtures/performance.html` from the project folder. The test checks the document, root element, and body for new `querySelectorAll` scans. It changes a body class before it times 100 card replacements.
+
+The target is a 95th percentile below 16 ms. The timer covers the add-on frame callback. It excludes the wait for the frame, observer work before the frame, and subsequent painting. The test checks detached controls in the page structure. It does not measure heap retention.
+
+## Earlier results
+
+### 0.1.1 live Firefox test
+
+On December 14, 2026, Firefox 162.0 on macOS 27.2.1 loaded the temporary Firefox extension from `20e0a17`. This test preceded the project rename. Firefox displayed Gecko ID `{67bd5ebf-5943-4784-84fe-b77d8578a0ab}`.
+
+Each trial began with a visible panel. One Escape closed it, restored speaker focus, and kept the URL unchanged. All 21 trials passed. Each page passed after navigation and again after reload.
+
+| Live page | First Escape | Other checks |
 | --- | ---: | --- |
-| [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica) | 8/8 | One heading speaker. Click, Enter, Space, Replay, Shift-click, epithet practice and completed playback after switching tabs and windows. |
-| Public observation reached from the taxon | 6/6 | Correct speaker among repeated labels. Keyboard, Slower, Shift-click and genus practice. The original scientific name link returned to California poppy. |
-| [Explore](https://www.inaturalist.org/observations) | 7/7 | Scrolling increased the speaker count from 24 to 45. Tested *Aceria cephalonea* and the newly loaded *Dolichotis patagonum*, including slow playback and dismissal after playback finished. |
+| [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica) | 8/8 | One heading speaker. Click, Enter, Space, Replay, Shift-click, epithet practice, and switching tabs and windows. |
+| Public observation | 6/6 | Repeated labels, keyboard input, Slower, Shift-click, genus practice, and the original link back to the taxon. |
+| [Explore](https://www.inaturalist.org/observations) | 7/7 | Scrolling increased the count from 24 to 45 speakers. Tests included *Aceria cephalonea* and *Dolichotis patagonum*. |
 
-Firefox showed zero temporary extensions after removal. The fully loaded poppy page again had zero speakers. The tests used automated desktop input and the visible playback status. Physical keyboard use, pronunciation accuracy and signed installation remain unverified for this version.
+Firefox sometimes exposed two empty document carets. A shortcut could remove one caret and consume both Escape events. Version 0.1.1 combined only empty body carets when opening the panel. It preserved selected text and editor carets.
 
-### Why the first press was missed
-
-Capturing Escape earlier and handling a lone key release fixed the simulated failures below. The first click on each newly loaded live page still reproduced the issue. With the speaker focused, Firefox reported two collapsed ranges in the document body as a selection. The first Escape reduced them to one caret. Neither keyboard event reached the panel. The next Escape worked.
-
-Opening the panel now combines multiple empty body carets into one. It checks the range boundaries without reading selected text and leaves nonempty selections and editor carets alone. A regression test reproduces an earlier shortcut handler consuming both events to clear the selection. It failed before the change and passed afterward. The live retest confirmed the fix without changing other add-ons or browser settings.
-
-To repeat the check, load the Firefox build, refresh each page, click a speaker and press Escape once before using any other shortcuts. Check the panel, speaker focus and URL. Repeat after reloading, while speech is playing and after it finishes.
-
-### Build verification
-
-With Node 24.22.3, catalog validation, type checking and all 99 automated tests passed. Mozilla's `web-ext lint` 10.10.0 reported zero errors, warnings or notices on `dist/firefox`. A clean checkout reproduced the Firefox files and unsigned XPI byte for byte. Unpacking the XPI reproduced the entire live-tested Firefox directory. Release checksums passed.
-
-### Escape regression checks
-
-The previous implementation listened on the document and skipped previously cancelled events. A simulated observation exposed three ways to lose Escape. For each row, the test opened the panel 25 times, sent one Escape and checked the panel and speaker expansion state. Counts show how often the panel closed.
-
-| Events delivered | 0.1.0 | 0.1.1 Firefox build |
+| Simulated Escape delivery | 0.1.0 | 0.1.1 |
 | --- | ---: | ---: |
-| Ordinary keydown and keyup | 25/25 | 25/25 |
-| Another window listener cancelled keydown | 0/25 | 25/25 |
-| A document listener stopped keydown propagation | 0/25 | 25/25 |
-| Only keyup arrived | 0/25 | 25/25 |
+| Ordinary key press and release | 25/25 | 25/25 |
+| Window listener cancelled the press | 0/25 | 25/25 |
+| Document listener stopped propagation | 0/25 | 25/25 |
+| Only a release arrived | 0/25 | 25/25 |
 
-The app tests in `tests/app.test.ts` exercise focus on the speaker and inside the panel, cancellation of playback, a second panel opened before key release, real selections, text editing and input method composition.
+After removal, Firefox showed zero temporary extensions. The reloaded poppy page had zero speakers. A clean checkout reproduced the tested Firefox files and unsigned XPI. The trials used automated desktop input and visible status messages.
 
-## 0.1.0 · Previous results
+### 0.1.0 live and local tests
 
-December 14, 2026 · macOS 27.2.1 on Apple silicon · Node 24.22.3
+On December 14, 2026, Firefox 162.0 temporarily loaded the Chromium files from `a81422d`. The test covered California poppy, a public observation, Similar Species, and Explore. Full-name audio, slow playback, practice, navigation, and new cards worked. Escape was intermittent. The Chromium manifest lacked the Firefox ID and data declaration.
 
-| Target | What ran | Result |
-| --- | --- | --- |
-| Public iNaturalist, signed out | Inspected visible markup on the [poppy page](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica), a linked observation and [Explore](https://www.inaturalist.org/observations) | Heading used a span, observation used a taxon link, Explore used observation links and nested hidden rank labels. Added synthetic regression cases. |
-| In-app desktop browser, local fixtures | Loaded the built Chromium content script and userscript as page scripts. Checked the 320 px layout, normal and slow playback events, keyboard activation, Escape, focus, renamed labels and removal. The demo played the monarch name through Space and retained five speakers after back navigation. | Passed. The first local English voice listed was Samantha. |
-| Firefox 162.0 desktop, local fixture | Loaded the generated userscript directly in a temporary tab. Activated California poppy and genus practice. | Playback reported start and finish. Escape restored focus. Samantha led the local English voice list. |
-| Firefox 162.0 desktop, live site | Loaded the unchanged unpacked 0.1.0 extension from `dist/chromium` in Firefox. Tested California poppy, a public observation, Similar Species and Explore. | Full-name audio confirmed. Controls, links and dynamic results worked. Escape was intermittent. See the live test below. |
-| [Performance fixture](../fixtures/performance.html) | In-app desktop browser, 500 labels, 100 replacements of one card | 500 speakers remained, no orphan buttons on detached cards, zero further document selector scans. The 95th percentile was 0.30 ms on the first pass and 0.20 ms after card cleanup fixes, against a 16 ms target. |
-| Playwright 1.65.2 | Bundled Chromium 159.0.8154.6 with unpacked MV3 and Firefox 159.0 with direct userscript injection | The macOS execution sandbox aborted both browser processes before the test pages loaded. The suite remains enabled in CI. |
-| Installed Chromium, Edge or Firefox userscript manager | Persistent installation, offline listening, navigation and rollback | Pending. No permanent installation was made. |
-| Identify, alternate Explore layouts, localized pages and Firefox for Android | Device and account coverage | Pending. No store builds or native apps. |
+The in-app desktop browser tested the 320 px layout, changed labels, back navigation, and the five-name demo. The 500-card test reported 0.30 ms and 0.20 ms at the 95th percentile. Firefox also ran the userscript directly. Both browsers listed Samantha first among local English voices. The temporary extension was removed.
 
-The benchmark measures the add-on's frame callback, excluding the wait for a frame and subsequent painting. The test checks removed DOM controls. It does not measure heap retention. Actual layout, page styles and device speed can affect timings. The fixtures are synthetic. No saved observation data is used.
+## Checks before a public release
 
-### Live Firefox test of 0.1.0, December 14, 2026
+1. Run all project checks in a clean checkout. Compare the package and manifest versions.
+2. Verify the release checksums.
+3. Load the extracted ZIP in a Chromium test profile.
+4. Load the unsigned XPI temporarily in desktop Firefox.
+5. Install the userscript through a Firefox userscript manager. Enable only one build at a time.
+6. Test a taxon page, a public observation, and a changing Explore grid for each build.
+7. Check repeated names, hidden names, removed cards, both name orders, and repeated script injection.
+8. Use Enter, Space, Shift-click, and Escape with a physical keyboard. Check the first Escape during and after playback.
+9. Check touch controls, narrow screens, and 200% zoom.
+10. Follow the original link. Check reload, Back, and Forward.
+11. Check for unexpected network requests. Disconnect after the page loads. Repeat playback offline.
+12. Check delayed voices, missing voices, and Retry.
+13. Restore the previous release. Verify that it works.
+14. Record each browser, operating system, and result.
 
-Tested commit `a81422d` on macOS 27.2.1 with Firefox 162.0. The unpacked files matched the source rebuild and release ZIP byte for byte. The command-line test profile failed to launch. Firefox's [temporary add-on loader](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) accepted the original manifest without edits.
+Edge, Identify, alternate Explore layouts, localized pages, and Firefox for Android still need separate checks. This preview has no signed store build.
 
-- **California poppy.** The [species page](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica) had zero speakers before loading the extension and a single speaker beside the scientific heading after reload. Listening confirmed that only *Eschscholzia californica* was spoken. The address stayed unchanged. The panel labeled playback as a synthesized estimate. Slower, Shift-click and separate genus and epithet practice all reached Finished. The panel did not expose the voice name. Stress and pronunciation accuracy still need expert review.
-- **Observation and navigation.** Playing the linked heading kept the observation URL. Replay, Enter, Space and Close worked. Clicking the original scientific name opened the correct species page. Back and Forward restored the expected speakers without a stale panel.
-- **Dynamic labels.** Similar Species added speakers without duplicating the main one. [Explore](https://www.inaturalist.org/observations) showed 23 speakers and one unknown card. Scrolling increased those counts to 46 and two. Unknown labels had no speaker. *Ardea herodias* and a newly loaded *Chloropinae* both reached Finished without navigating.
-- **Keyboard follow-up.** Escape usually closed the panel and returned focus to its speaker, including during playback. On an observation and on Explore the panel was still present after an initial Escape. A second press closed it on Explore and a later card worked on the first press. Retest with a physical keyboard to distinguish browser focus or automation timing from a reproducible add-on issue.
-- **Cleanup.** Removed the temporary add-on. Firefox showed zero temporary extensions, and reloading the original page removed all speakers.
+## Listening review
 
-**Distribution check.** `web-ext lint` 10.10.0 reported one missing Gecko ID error and one missing data-collection declaration warning on the Chromium manifest. A separate lint-only copy with a test ID and `data_collection_permissions.required` set to `["none"]` passed. The live test used the unmodified package. See [Mozilla's manifest guidance](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings) before distributing a Firefox extension.
+Compare each name with a documented source on two systems. Record the browser, operating system, voice, convention, source link, and verdict for each trial. A playback event cannot establish correct stress.
 
-## Before tagging a public version
-
-- Run the full README sequence in a clean checkout. Confirm checksums and compare the root manifest with the source package version.
-- Install the extracted ZIP in a test Chromium profile, load the Firefox XPI temporarily and install the userscript with a real Firefox manager. Keep other versions disabled. Follow the [Playwright extension guidance](https://playwright.dev/docs/chrome-extensions) for automated tests.
-- Test a species, a public observation, grid replacements, hidden names becoming visible, duplicated names, alternate name ordering, Enter, Space, Shift-click, Escape, touch, 200% zoom, reload, back and forward. Click the original anchor. Verify the add-on makes no unexpected requests.
-- Repeat after disconnecting from the network. Verify a missing voice, delayed voices, and Retry. Test the previous release to confirm rollback.
-- Compare each name below on two systems with identified local voices and documented sources. Log the browser, OS, voice, convention, supporting link and verdict. An audio start event does not establish pronunciation quality.
-
+(eval):5: parse error near `end'
 | Scientific name | Listening focus | Two-voice review |
 | --- | --- | --- |
 | Eschscholzia californica | California poppy, genus stress | Pending |

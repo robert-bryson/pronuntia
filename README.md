@@ -1,70 +1,106 @@
 # Pronuntia
 
-Pronuntia adds a speaker next to scientific names on iNaturalist taxon pages, observations and Explore cards. The 0.1.1 personal build works without an account, API key or server. It uses a local English speech voice. Pronunciations are estimates.
+Pronuntia adds a speaker beside scientific names on iNaturalist. Use it on a taxon page, an observation, or an Explore card. A local English voice reads the name. **The pronunciation is an estimate.**
 
-## Try it
+You need a desktop browser and a local English voice. You can use Pronuntia without an account or an API key. Enable only one copy at a time.
 
-Open [the listening demo](fixtures/demo.html) in a browser with the build present. It loads the same content script as the Chromium extension. Five names work offline and require no extension installation. After cloning the repository, build once using the commands below.
+## Get the files
 
-### Chrome or Edge
+If you have the release files, go to the instructions for your browser.
 
-1. Keep `dist/chromium` in a permanent location or extract the Chromium ZIP into one.
-2. Open `chrome://extensions` or `edge://extensions` and turn on Developer mode.
-3. Choose **Load unpacked** and select the folder containing `manifest.json`.
-4. Refresh [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica). Select the speaker next to *Eschscholzia californica*.
+To build from source, install Node.js 24 and npm. Keep a copy of the previous release outside `dist/`. Each build replaces that folder.
 
-### Firefox extension
-
-1. Open `about:debugging#/runtime/this-firefox` in desktop Firefox.
-2. Choose **Load Temporary Add-on…** and select `dist/firefox/manifest.json` or the unsigned Firefox XPI from `dist/release/`.
-3. Refresh [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica). Activate the speaker, press Escape once, then press Enter to play again.
-4. Choose **Remove** on the extension's debugging card when finished. Firefox also removes [temporary add-ons](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) at restart.
-
-### Firefox userscript alternative
-
-In a userscript manager such as Violentmonkey, create a script, replace the entire editor contents with `dist/pronuntia.user.js`, save and reload the site. Keep the metadata header. Only enable one copy at a time. Disable the earlier prototype if present. See [tested targets](docs/TESTED.md) for installation coverage.
-
-## Listen and practice
-
-- Click or tap a speaker for the full name. Shift-click or choose **Slower** for slower playback.
-- **Replay** repeats the whole name. Each practice button speaks one word. The hybrid sign is spoken as “cross”.
-- Enter and Space activate controls. Escape stops playback, closes the panel and returns focus to the speaker. You can still follow the original taxon link.
-- If voices are loading, leave the panel open. **Retry** becomes available when voices arrive. Install or enable an offline English voice if none is available. The browser's local US English voice takes priority, then another local English voice.
-
-The script runs on the two HTTPS iNaturalist hosts with and without `www`. It skips subframes, the forum, other domains, editable areas, hidden names, incomplete names and arbitrary notes. It cannot modify native apps. [Privacy and voice behavior](PRIVACY.md) explains what the add-on reads and how cancellation works.
-
-## Develop
-
-Use Node 24 and npm. Run these from the repository root.
+Run these commands in the project folder.
 
 ```sh
 npm ci --ignore-scripts
+npm run build
+```
+
+To try the build without installing it, open the [listening demo](fixtures/demo.html). The demo uses the Chromium content script and five sample names.
+
+## Load the temporary Firefox extension
+
+1. Open `about:debugging#/runtime/this-firefox` in Firefox.
+2. Select **Load Temporary Add-on…**.
+3. Select `dist/firefox/manifest.json` or the unsigned Firefox XPI from the release.
+4. Open or reload [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica).
+5. Select the speaker beside *Eschscholzia californica*.
+
+To remove the extension, select **Remove** on the debugging page. Firefox also removes [temporary extensions](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) when you restart it. This preview has no signed installer.
+
+## Load the Chrome or Edge extension
+
+1. Use `dist/chromium` or extract the Chromium ZIP into a permanent folder.
+2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
+3. Enable **Developer mode**.
+4. Select **Load unpacked**.
+5. Select the folder that contains `manifest.json`.
+6. Reload the iNaturalist page.
+
+## Use a Firefox userscript manager
+
+1. Disable any earlier copy of Pronuntia.
+2. Create a script in your userscript manager.
+3. Replace the editor contents with the complete `pronuntia.user.js` file, including its header.
+4. Save the script.
+5. Reload the iNaturalist page.
+
+The build writes this file to `dist/`. A release includes a separate copy. See the [test log](docs/TESTED.md) for the installation checks that remain open.
+
+## Listen to a name
+
+| To do this | Use this control |
+| --- | --- |
+| Hear the full name | Select the speaker. Use **Enter** or **Space** for keyboard operation. |
+| Repeat the full name | Select **Replay**. |
+| Hear the full name slowly | Select **Slower** or hold **Shift** while you click the speaker. |
+| Practice one word | Select the word in the panel. The full name uses “cross” for ×. |
+| Stop playback | Select **Close**. With focus on the speaker or panel, press **Escape** to return to the speaker. |
+| Follow the original link | Select the linked name. |
+
+### If you hear no sound
+
+- If the panel shows **Waiting for voices**, leave it open. **Retry** becomes available when the browser reports voices or after seven seconds.
+- If the browser has no local English voice, install or enable one on your device.
+- Select **Retry**. This repeats the last request, including the selected word and speed.
+
+Pronuntia first looks for a local US English voice. It then checks for another local English voice. The [privacy notice](PRIVACY.md) explains voice selection, page access, and cancellation.
+
+## How Pronuntia selects a reading
+
+The [page adapter](src/inat/extract.ts) reads visible scientific labels in supported taxon elements. It skips hidden content, editable fields, placeholders, and incomplete names. It keeps accents, epithets, hyphens, and hybrid signs. It removes rank markers from speech.
+
+A same-origin taxon link or a taxon wrapper can supply the taxon ID. Only the taxon heading can use the page URL. An observation ID cannot select a reading. The [observer](src/inat/observe.ts) checks updated labels once per frame and preserves the original links.
+
+The [resolver](src/core/resolve.ts) checks the spelling, ID, and any known rank. Without an ID, a unique name and rank must explicitly permit a match. If the evidence conflicts, Pronuntia reads the displayed name without a guide.
+
+The [compiler](scripts/catalog.ts) excludes drafts and editorial notes. The current build contains no reviewed readings or recordings. The userscript always uses speech. The [controller](src/audio/controller.ts) ignores old playback events and controls retries.
+
+## Test and package
+
+Run the following commands after you install the dependencies.
+
+```sh
 npm run validate
 npm run typecheck
-npm test
-npm run build
-npm run lint:firefox
+npm run test:coverage
 npx --no-install playwright install chromium firefox
 npm run test:browser
 npm run package
 ```
 
-The build replaces the generated `dist/` folder. Store the previous release elsewhere before rebuilding. During development, load `dist/chromium` or `dist/firefox/manifest.json`, then reload the extension and refresh the site after each rebuild. Replace the userscript manually after a change. There are no automatic updates.
+- `npm test` runs the same Node tests without the coverage report. The [test log](docs/TESTED.md) explains the coverage limits.
+- `npm run test:browser` builds the project and tests local pages. You can also open the [500-card test](fixtures/performance.html) after a build.
+- `npm run package` checks types, builds the files, runs `web-ext lint`, and verifies both archives. The release files and SHA-256 checksums are in `dist/release/`.
 
-`npm run package` builds both extensions, checks the Firefox files with Mozilla's `web-ext lint` and verifies the contents of both archives. Find the Chromium ZIP, unsigned Firefox XPI, userscript, notices, test log and SHA-256 checksums in `dist/release/`.
+After a rebuild, reload the extension or replace the userscript. Then reload the iNaturalist page. The preview has no automatic updates.
 
-### How matching works
+## Project documents
 
-The [page adapter](src/inat/extract.ts) reads only scoped scientific labels. It preserves the spelling, all epithets, accents and hybrid signs, but removes the displayed rank marker from speech. It takes a taxon ID from a same-origin taxon link or wrapper, or from the URL for the taxon heading. Observation IDs have no role in catalog lookup. A batched observer reconciles changed labels without replacing their original links.
+- [Contribution and rollback instructions](CONTRIBUTING.md)
+- [Source and media credits](CREDITS.md)
+- [Release notes](docs/RELEASE.md)
+- [Review findings](docs/REVIEW.md)
 
-The [resolver](src/core/resolve.ts) requires exact spelling and ID plus any known rank. With no ID, a unique spelling and rank must explicitly permit name-only selection. Conflicting evidence means raw speech. The [catalog compiler](scripts/catalog.ts) strips drafts, notes and review metadata from the generated indexes. The current poppy draft is an example for editors. No approved reading or recording is included in this build.
-
-The [controller](src/audio/controller.ts) gives each request an owner, ignores stale events and handles delayed voices, timeouts and one fallback from eligible media. The [practice panel](src/ui/panel.ts) lives in a shadow root. All three builds use the same TypeScript entry point. The userscript never gets recordings.
-
-## Maintain and release
-
-Read [the contribution workflow](CONTRIBUTING.md), [media credits](CREDITS.md), [release notes](docs/RELEASE.md) and [test log](docs/TESTED.md). Run the [500-card benchmark](fixtures/performance.html) in a browser after building. For selector changes, compare the current [SplitTaxon component](https://github.com/inaturalist/inaturalist/blob/main/app/webpack/shared/components/split_taxon.jsx) with a new minimal synthetic fixture.
-
-The repository includes read-only checks for pull requests. A matching version tag triggers checks and a GitHub release when the repository is hosted on GitHub. No browser store submission or signing is configured.
-
-Project-owned code uses the [MIT license](LICENSE). Third-party reference pages and future recordings retain their own terms. This is an independent project.
+Pronuntia is independent of iNaturalist. The [MIT license](LICENSE) covers project code. Third-party sources and recordings have separate terms.

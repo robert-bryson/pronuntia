@@ -1,11 +1,12 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
+import { isIP } from 'node:net'
+import { join, resolve } from 'node:path'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import formats from 'ajv-formats'
 import schema from '../contracts/entry.schema.json' with { type: 'json' }
-import { normalize, rankFits, validName } from '../src/core/name.ts'
-import { indexRecords, type Reading, type TaxonRecord } from '../src/core/resolve.ts'
-
-import { readAudio, verify, type AuthoredClip } from './media.ts'
+import { normalize, practiceTokens, rankFits, validName } from '../src/core/name.ts'
+import { indexRecords, taxonKey, type Reading, type TaxonRecord } from '../src/core/resolve.ts'
+import { verify, type AuthoredClip } from './media.ts'
 
 type Authored = Omit<TaxonRecord, 'variants'> & {
   variants: (Reading & { state: 'draft' | 'reviewed'; clip?: AuthoredClip })[]
@@ -13,15 +14,19 @@ type Authored = Omit<TaxonRecord, 'variants'> & {
 const ajv = new Ajv2020({ strict: true, strictRequired: false, allErrors: true })
 formats(ajv, ['date'])
 ajv.addFormat('safe-https', value => {
-  if (!/^https:\/\/[^/]/.test(value) || /[\\\s]/u.test(value)) return false
+  if (!/^https:\/\/[^/?#@]+(?:[/?#]|$)/i.test(value) || /[\\\s\p{Cc}]/u.test(value)) return false
   try {
-    const url = new URL(value)
-    return !url.username && !url.password && !!url.hostname
+    // Parse before checking for IP literals. URL canonicalizes numeric IPv4
+    // aliases and converts international domain names to ASCII.
+    const host = new URL(value).hostname.replace(/\.$/, '')
+    if (isIP(host) || host.length > 253 || /(?:^|\.)(?:localhost|local|internal|home\.arpa)$/.test(host)) return false
+    const labels = host.split('.')
+    return labels.length > 1 && labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
   } catch { return false }
 })
 const validate = ajv.compile<Authored>(schema)
 
-export function compile(entries: unknown[], read = readAudio) {
+export function compile(entries: unknown[], read?: (file: string) => Buffer) {
   const audio = new Map<string, Buffer>()
   const credits: string[] = []
   const records: TaxonRecord[] = []
@@ -30,12 +35,13 @@ export function compile(entries: unknown[], read = readAudio) {
   for (const [i, entry] of entries.entries()) {
     if (!validate(entry)) throw new Error('Entry ' + (i + 1) + ': ' + ajv.errorsText(validate.errors))
     const { taxonId, name, rank, allowNameOnly } = entry
-    const key = JSON.stringify([taxonId, name])
+    const key = taxonKey(taxonId, name)
     if (keys.has(key)) throw new Error('Duplicate taxon ' + key)
     keys.add(key)
     if (name !== normalize(name) || !validName(name) || !rankFits(name, rank)) {
       throw new Error('Invalid spelling or rank for ' + key)
     }
+    const tokens = new Set(practiceTokens(name))
     const primaries = new Map<string, number>()
     const variants: Reading[] = []
     for (const v of entry.variants) {
@@ -43,7 +49,7 @@ export function compile(entries: unknown[], read = readAudio) {
       ids.add(v.id)
       const seen = new Set<string>()
       for (const { word } of v.words ?? []) {
-        if (!name.split(/[ ×]+/u).includes(word) || seen.has(word)) throw new Error('Invalid practice word for ' + v.id)
+        if (!tokens.has(word) || seen.has(word)) throw new Error('Invalid practice word for ' + v.id)
         seen.add(word)
       }
       if (v.state !== 'reviewed') continue
@@ -51,6 +57,7 @@ export function compile(entries: unknown[], read = readAudio) {
       primaries.set(locale, (primaries.get(locale) ?? 0) + Number(primary))
       const variant: Reading = { id, locale, convention, primary, hint, speakAs, references, words }
       if (v.clip) {
+        if (!read) throw new Error('Missing audio reader for ' + v.clip.file)
         if (audio.has(v.clip.file)) throw new Error('Duplicate clip ' + v.clip.file)
         const data = read(v.clip.file)
         const clip = verify(v.clip, data)
@@ -73,7 +80,18 @@ export function compile(entries: unknown[], read = readAudio) {
   return { catalog, speechOnly, audio, credits: credits.join('\n') || 'No recordings included.' }
 }
 
-export function loadCatalog() {
-  const entries = readdirSync('catalog/entries').filter(file => file.endsWith('.json')).sort()
-  return compile(entries.map(file => JSON.parse(readFileSync('catalog/entries/' + file, 'utf8'))))
+function readCatalogFile(path: string, maxBytes = Infinity) {
+  const stat = lstatSync(path)
+  if (!stat.isFile() || realpathSync(path) !== path || stat.size > maxBytes) {
+    throw new Error('Unsafe catalog file ' + path)
+  }
+  return readFileSync(path)
+}
+
+export function loadCatalog(root = resolve('catalog')) {
+  const dir = join(root, 'entries')
+  const entries = readdirSync(dir).filter(file => file.endsWith('.json')).sort()
+  const records = entries.map(file => JSON.parse(readCatalogFile(join(dir, file)).toString('utf8')))
+  // compile validates the relative clip path against the schema before reading.
+  return compile(records, file => readCatalogFile(join(root, file), schema.$defs.clip.properties.bytes.maximum))
 }

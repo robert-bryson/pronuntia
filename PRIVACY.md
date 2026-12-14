@@ -1,13 +1,32 @@
 # Privacy
 
-Pronuntia runs in the top-level page on `https://www.inaturalist.org/*` and `https://inaturalist.org/*`. This grants access to those pages, including pages viewed while signed in. The forum, network partners and subframes are outside its match patterns.
+## Page access
 
-The Firefox manifest declares no data collection with `browser_specific_settings.gecko.data_collection_permissions.required` set to `["none"]`. Both extensions use the same locally bundled script.
+Pronuntia runs in the top-level page on two HTTPS sites.
 
-The script reads scientific labels and their surrounding markup, including rank, visibility and taxon links. It uses the URL for a taxon heading. It keeps playback state in memory. There is no analytics, persistent storage, login, background process, iNaturalist API client, remote executable code or automatic external audio request. The add-on does not send names or observation details to a server.
+- `https://www.inaturalist.org/*`
+- `https://inaturalist.org/*`
 
-Speech uses a voice the browser explicitly reports as local through [SpeechSynthesisVoice.localService](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService). The browser and operating system supply this signal and voice implementation. To check your device, load a page, disconnect, then play a name. With no local English voice, the panel offers guidance and Retry.
+This access includes pages you view while signed in. The extension skips frames, the forum, and partner sites.
 
-A build with reviewed data may offer guide or attribution links. Only following a link opens another site. Links use a new tab with `noopener noreferrer`. Optional approved audio comes from the installed Chromium or Firefox package. This version contains no recordings.
+The script reads scientific names, rank labels, visibility, and nearby taxon links. It checks the page URL for the taxon heading. It keeps the current playback state in memory.
 
-The browser speech queue may be shared with the page. The add-on calls cancel only when stopping a request it owns. At that point the browser can also clear speech queued by other scripts. The site, browser and any installed userscript manager have their own privacy practices.
+## Data use
+
+Pronuntia sends no names or observation details to a server. It uses no analytics, persistent storage, background process, remote code, or iNaturalist API requests.
+
+Both extensions contain the same local script. The Firefox manifest declares no data collection. It sets `browser_specific_settings.gecko.data_collection_permissions.required` to `["none"]`.
+
+## Speech
+
+Before each speech request, Pronuntia checks the voices that the browser lists. It uses an English voice only if the browser reports [localService](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService) as true. The browser and operating system supply this information and the voice.
+
+To check playback on your device, open an iNaturalist page. Disconnect from the network. Select a speaker. If no local English voice is available, the panel gives instructions.
+
+Pronuntia cancels speech only while it has an active request. The browser can also clear speech that another script put in the same queue.
+
+## Recordings and links
+
+This build contains no recordings. If a future extension includes approved audio, the player reads the file from the installed package. The userscript uses speech only.
+
+A reviewed reading can include links to a guide or a recording credit. A link opens in a new tab only when you select it. The links use `noopener noreferrer`. The site, browser, and userscript manager have their own privacy practices.

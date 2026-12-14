@@ -1,36 +1,91 @@
-# Contributing
+# Contribute to Pronuntia
 
-## Propose a pronunciation
+## Suggest a pronunciation
 
-Use the [issue form](.github/ISSUE_TEMPLATE/pronunciation.yml) with a public taxon URL, exact scientific spelling, rank, locale, pronunciation convention, stress guide and supporting sources. Avoid observation links, personal locations and recordings of others. A different regional reading can coexist with the current one.
+Use the [issue form](.github/ISSUE_TEMPLATE/pronunciation.yml). Include the public taxon URL, full scientific name, rank, locale, pronunciation convention, stress guide, and sources. Omit observation links, personal locations, and recordings of other people.
 
-The pilot listening list is in [the test log](docs/TESTED.md). The [SDSU research queue](research/sdsu.json) is for manual research only. Follow the [media policy](CREDITS.md).
+Different regions can use different readings. See the [listening list](docs/TESTED.md) and the [media policy](CREDITS.md). Use the [SDSU list](research/sdsu.json) for manual research only.
 
-## Edit a reading
+## Prepare a draft
 
-1. Start from [the California poppy draft](catalog/entries/48225-eschscholzia-californica.json). Use one JSON file per ID and spelling in `catalog/entries/`. Preserve case and Unicode NFC. Omit rank tokens from the name, retain the epithets and set the correct rank. Set `allowNameOnly` to false unless confident that spelling and rank alone are unambiguous.
-2. Use a unique variant ID, locale such as `en-US`, a convention, and public HTTPS references. Write the stress guide in `hint`. Use optional plain-text `speakAs` for the synthesizer. A written hint can stand alone. A per-word guide in `words` has `word`, `hint` and `speakAs` fields. Keep practice words identical to displayed tokens. Keep the variant in `draft` with `primary` false.
-3. A maintainer checks the sources and spelling, listens on two local voices and documents both results in the review. Record disagreements as editorial notes or add separate variants. After approval set `state` to `reviewed` and add `reviewedBy` and `reviewedOn` using YYYY-MM-DD. Each locale with reviewed readings needs exactly one primary across all conventions.
-4. Run `npm run validate`, `npm run typecheck`, `npm test`, `npm run test:browser` and `npm run package`. Review the diff and credits. Only reviewed data is eligible for shipping. The player selects US English by default. Test both the ID-based and name-only paths before opting into name-only use.
+1. Copy the [California poppy example](catalog/entries/48225-eschscholzia-californica.json) into `catalog/entries/` under a new name.
+2. Use one JSON file for each taxon ID and spelling.
+3. Enter the full name in Unicode NFC. Keep the case, epithets, accents, hyphens, and hybrid sign.
+4. Put the rank in `rank`. Omit the rank marker from `name`.
+5. Keep `allowNameOnly` set to `false` unless the spelling and rank identify exactly one taxon.
+6. Set `state` to `draft` and `primary` to `false`.
+7. Run `npm run validate`.
 
-[The schema](contracts/entry.schema.json) and compiler enforce structure, uniqueness, dates, normalization, safe HTTPS links and primary counts. The compiler registers the custom format `safe-https`. Human review is still needed for pronunciation quality and permission to distribute material.
+Use the [entry schema](contracts/entry.schema.json) for required fields.
 
-## Optional audio
+| Field | Content |
+| --- | --- |
+| `id` | A unique ID for this reading across the catalog |
+| `locale` and `convention` | A locale such as `en-US` and the pronunciation convention |
+| `references` | Public HTTPS links to supporting sources |
+| `hint` | A written stress guide for the reader |
+| `speakAs` | Optional plain text for the synthesizer. If absent, it reads the scientific name. |
+| `words` | Optional entries with `word`, `hint`, and `speakAs`. Use the exact spelling of each practice word once. Omit ×. |
 
-The pilot accepts original or explicitly licensed CC0 1.0 or CC BY 4.0 media. Document permission first. Listen to the exact file and verify the name, convention, author and any edits. Use one clip per reviewed variant. Put the approved asset under `catalog/audio/` with a lowercase slug, and reference it as `audio/slug.wav`. Audio files are ignored by default. Stage only the specific approved file explicitly after review.
+The compiler checks URL syntax offline. Use a domain name with at least two parts. Do not use an IP address, local host, embedded credentials, control characters, or backslashes. The check cannot confirm the destination or detect a redirect to a private address.
 
-Use a canonical 44-byte header with mono 16-bit PCM, 8–48 kHz, 100–10,000 ms, at most 1 MiB. Supply all fields of `$defs.clip`, including the source page, attribution, creator, edits, license, byte count, duration in rounded milliseconds, SHA-256 and a separate sound review. Check the digest with `shasum -a 256`. This intentionally small format allowlist keeps the build independent of external decoders.
+## Review a reading
 
-The build adds only verified paths to [web accessible resources](https://developer.chrome.com/docs/extensions/reference/manifest/web-accessible-resources) for the two matched hosts. Check the actual clip under the site's content policy, then simulate a missing file, a decode failure and blocked autoplay. Verify that the source label changes on speech fallback. The userscript retains the guide without a media path.
+1. Check each source, destination, spelling, and rank.
+2. Listen to the proposed speech text with two local voices.
+3. Record both results in the review.
+4. Record disagreements in `notes` or add separate variants.
+5. After approval, set `state` to `reviewed`.
+6. Add `reviewedBy` and `reviewedOn`. Use the date format `YYYY-MM-DD`.
+7. Choose exactly one primary reading per reviewed locale for this taxon and spelling, across all conventions.
+8. Test lookup with the ID and without it before you enable `allowNameOnly`.
 
-## Report a bug
+The player selects `en-US` guides. The available local English voice can have a different locale. The compiler excludes drafts, editorial notes, and review details from the build.
 
-Include browser, OS, voice name, whether offline, and a minimal synthetic label or reproduction. Never include a logged-in DOM dump. Add a failing case to `fixtures/dom-cases.json` for selector drift or `fixtures/resolution-cases.json` for lookup changes. Expected DOM tuples are ordered as name, rank, taxon ID and identity conflict. Preserve duplicate labels.
+## Add an optional recording
 
-## Release and rollback
+The pilot accepts original or licensed recordings under CC0 1.0 or CC BY 4.0. Document the permission first.
 
-Keep the Gecko ID `{67bd5ebf-5943-4784-84fe-b77d8578a0ab}` in [the build script](scripts/artifacts.ts) stable across releases. Review the [Firefox data collection declaration](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings) and [privacy notice](PRIVACY.md) together whenever handling of page data changes. Run `npm run build` followed by `npm run lint:firefox`. Packaging also runs this check and fails on warnings.
+1. Listen to the exact file.
+2. Check the name, pronunciation convention, creator, and edits.
+3. Use one recording for each applicable reviewed variant.
+4. Put the regular file in `catalog/audio/`. Use a lowercase name such as `oak-1.wav`.
+5. Set `clip.file` to the relative path, for example `audio/oak-1.wav`.
+6. Run `shasum -a 256 catalog/audio/oak-1.wav` with the actual file name.
+7. Complete all fields in `$defs.clip`. Include the digest, byte count, rounded duration, source, credits, license, edits, and separate audio review.
+8. After approval, stage only the approved file explicitly. Git ignores audio files by default.
 
-Run checks on a clean checkout. Install the Chromium extension, temporary Firefox extension and userscript one at a time, smoke-test the public site, record targets and listening results, and update the release notes. Retain the previous release outside `dist/`. After review, a Git tag matching the package version with a leading `v` triggers the release workflow on GitHub. Protect release tags and restrict who can push them. The write token is used only for publishing on the tag job.
+Use a 44-byte WAV header and mono 16-bit PCM. The sample rate must be 8–48 kHz. The duration must be 100–10,000 ms. The maximum file size is 1 MiB. Do not use symbolic links for entries or audio.
 
-For a bad reading, revert the record and ship a patch. For a local rollback, remove the current build and refresh the page. Load the previous Chromium folder, load the previous Firefox XPI through **Load Temporary Add-on…** or replace the userscript contents. Refresh again.
+The extension makes only verified files [accessible to the two matched sites](https://developer.chrome.com/docs/extensions/reference/manifest/web-accessible-resources). Test playback under the site's content policy. Check a missing file, a decode failure, and blocked playback. Check the source label and credits after the switch to speech. The userscript keeps the guide and omits the recording.
+
+## Fix a defect
+
+Include the browser, operating system, voice, network status, and minimum steps to reproduce the defect. Keep account data and signed-in page content out of reports and fixtures.
+
+- For a markup change, compare the [SplitTaxon source](https://github.com/inaturalist/inaturalist/blob/main/app/webpack/shared/components/split_taxon.jsx) with a small synthetic example.
+- Add a failing case to `fixtures/dom-cases.json` before you change the adapter. Keep results in page order, including duplicates. Each tuple contains the name, rank, taxon ID, and conflict flag.
+- For a lookup change, add a case to `fixtures/resolution-cases.json`.
+- Run the [test and package commands](README.md#test-and-package). Inspect the changes and generated credits.
+
+## Prepare a release
+
+1. Keep the Gecko ID `{67bd5ebf-5943-4784-84fe-b77d8578a0ab}` stable in the [build script](scripts/artifacts.ts).
+2. Check the [Firefox declaration](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings) and [privacy notice](PRIVACY.md) if page data use changes.
+3. Keep the previous release outside `dist/`.
+4. Run the checks in a clean checkout. Packaging runs `web-ext lint` and fails on warnings.
+5. Complete the [installation and listening checks](docs/TESTED.md).
+6. Update the [release notes](docs/RELEASE.md) and test log.
+7. Verify all files with `shasum -a 256 -c SHA256SUMS` in `dist/release/`.
+
+On GitHub, pull request checks have read access. A tag that matches the package version with a leading `v` starts the release workflow. Restrict who can push release tags. Only the publication job has write access. The workflow does not sign extensions or submit them to a store.
+
+## Restore a previous build
+
+For an incorrect reading, revert its catalog change and prepare a patch release.
+
+1. Remove or disable the current build.
+2. Reload the page.
+3. Use the [installation instructions](README.md) with the previous folder, XPI, or userscript.
+4. Reload the page again.
+5. Check that the correct speaker and reading are available.

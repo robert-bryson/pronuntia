@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Controller, type State, type Callbacks } from '../src/audio/controller.ts'
+import { mediaPort } from '../src/audio/media.ts'
 import { speechPort } from '../src/audio/speech.ts'
 
 function fixture() {
@@ -78,6 +79,11 @@ test('voice selection waits and never hands speech to a remote or non-English vo
   api.dispatchEvent(new Event('voiceschanged'))
   s.start('Rosa', 0.62, events)
   assert.equal(utterances[1]?.voice, voices[3])
+  // A system voice can disappear between clicks without a voiceschanged event.
+  voices.splice(2)
+  assert.equal(s.availability(), 'missing')
+  s.start('Rosa', 0.9, events)
+  assert.equal(utterances.length, 2)
   s.dispose()
 })
 
@@ -91,6 +97,101 @@ test('a late voice enables retry without unsolicited playback', () => {
   f.setVoices('ready')
   assert.equal(f.states.at(-1)?.retry, 'ready')
   assert.equal(f.speech.length, 0)
+})
+
+test('a missing speech API or a failed voice query cannot start playback', () => {
+  const unsupported = speechPort({} as Window & typeof globalThis)
+  assert.equal(unsupported.availability(), 'unsupported')
+  unsupported.dispose()
+  const speech = speechPort({
+    speechSynthesis: Object.assign(new EventTarget(), {
+      getVoices() { throw Error('Voice service unavailable') }
+    }),
+    SpeechSynthesisUtterance: class {}
+  } as unknown as Window & typeof globalThis)
+  assert.equal(speech.availability(), 'waiting')
+  speech.dispose()
+})
+
+test('speech callbacks only release the current utterance and surface browser failures', () => {
+  const output: SpeechSynthesisUtterance[] = []
+  const outcomes: string[] = []
+  let cancellations = 0
+  let changes = 0
+  let fail = false
+  const api = Object.assign(new EventTarget(), {
+    getVoices: () => [{ localService: true, lang: 'en-US' }],
+    speak(utterance: SpeechSynthesisUtterance) {
+      if (fail) throw Error('Voice unavailable')
+      output.push(utterance)
+    },
+    cancel() { cancellations++ }
+  })
+  const speech = speechPort({
+    speechSynthesis: api,
+    SpeechSynthesisUtterance: class {}
+  } as unknown as Window & typeof globalThis, () => changes++)
+  const controller = new Controller(speech, null, state => outcomes.push(state.message))
+  controller.play({ text: 'Rosa' })
+  controller.play({ text: 'Salvia' })
+  assert.equal(cancellations, 1)
+  output[0]!.onend!(new Event('end') as SpeechSynthesisEvent)
+  controller.stop()
+  assert.equal(cancellations, 2)
+  controller.play({ text: 'Acer' })
+  output[2]!.onerror!({ error: 'not-allowed' } as SpeechSynthesisErrorEvent)
+  assert.match(outcomes.at(-1)!, /blocked/)
+  controller.play({ text: 'Pinus' })
+  output[3]!.onerror!({ error: 'synthesis-failed' } as SpeechSynthesisErrorEvent)
+  assert.match(outcomes.at(-1)!, /failed/)
+  controller.play({ text: 'Lupinus' })
+  output[4]!.onend!(new Event('end') as SpeechSynthesisEvent)
+  assert.equal(outcomes.at(-1), 'Finished')
+  fail = true
+  controller.play({ text: 'Quercus' })
+  assert.match(outcomes.at(-1)!, /failed/)
+  assert.equal(cancellations, 2)
+  api.dispatchEvent(new Event('voiceschanged'))
+  speech.dispose()
+  api.dispatchEvent(new Event('voiceschanged'))
+  assert.equal(changes, 1)
+})
+
+test('an empty voice list cannot disable Retry forever or restart playback', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const f = fixture()
+  f.setVoices('waiting')
+  f.controller.play({ text: 'Pinus' })
+  t.mock.timers.tick(7000)
+  assert.equal(f.states.at(-1)?.retry, 'ready')
+  assert.match(f.states.at(-1)!.message, /voice/i)
+  assert.equal(f.speech.length, 0)
+  f.setVoices('ready')
+  f.controller.play({ text: 'Pinus' })
+  assert.equal(f.speech.length, 1)
+  f.controller.stop()
+})
+
+test('voice timers are cancelled when the name changes or the panel closes', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const f = fixture()
+  f.setVoices('waiting')
+  f.controller.play({ text: 'Rosa' })
+  t.mock.timers.tick(3000)
+  f.controller.play({ text: 'Quercus' })
+  t.mock.timers.tick(4000)
+  assert.equal(f.states.at(-1)?.retry, 'waiting')
+  f.setVoices('ready')
+  const last = f.states.at(-1)
+  t.mock.timers.tick(8000)
+  assert.equal(f.states.at(-1), last)
+  f.setVoices('waiting')
+  f.controller.play({ text: 'Salvia' })
+  f.controller.stop()
+  const count = f.states.length
+  t.mock.timers.tick(8000)
+  f.setVoices('ready')
+  assert.equal(f.states.length, count)
 })
 
 for (const reason of ['timeout', 'error', 'blocked'] as const) {
@@ -132,4 +233,53 @@ test('an old recording failure cannot interrupt the next name', t => {
   assert.deepEqual(f.speech.map(s => s.text), ['Salvia'])
   assert.equal(f.states.at(-1)?.message, 'Playing')
   f.controller.stop()
+})
+
+test('the audio adapter releases stopped clips and distinguishes blocked play from a decode error', async t => {
+  const clips: AudioStub[] = []
+  class AudioStub {
+    url: string
+    playbackRate = 0
+    onplaying?: () => void
+    onended?: () => void
+    onerror?: () => void
+    cleanup: string[] = []
+    reject!: (err: Error) => void
+    constructor(url: string) { this.url = url; clips.push(this) }
+    play() { return new Promise<void>((_, reject) => { this.reject = reject }) }
+    pause() { this.cleanup.push('pause') }
+    removeAttribute(attr: string) { this.cleanup.push(attr) }
+    load() { this.cleanup.push('load') }
+  }
+  Object.defineProperty(globalThis, 'Audio', { value: AudioStub, configurable: true })
+  t.after(() => { Reflect.deleteProperty(globalThis, 'Audio') })
+  const media = mediaPort(file => 'moz-extension://id/' + file)
+  const log: string[] = []
+  const events: Callbacks = {
+    started: () => log.push('started'), ended: () => log.push('ended'), failed: reason => log.push(reason)
+  }
+  media.start('audio/rose.wav', 0.75, events)
+  const first = clips[0]!
+  assert.equal(first.url, 'moz-extension://id/audio/rose.wav')
+  assert.equal(first.playbackRate, 0.75)
+  first.onplaying!()
+  first.onended!()
+  media.stop()
+  assert.deepEqual(first.cleanup, [])
+  media.start('audio/ash.wav', 1, events)
+  const stopped = clips[1]!
+  stopped.onerror!()
+  media.stop()
+  media.stop()
+  assert.deepEqual(stopped.cleanup, ['pause', 'src', 'load'])
+  assert.equal(stopped.onplaying, null)
+  assert.equal(stopped.onended, null)
+  assert.equal(stopped.onerror, null)
+  for (const name of ['NotAllowedError', 'NotSupportedError']) {
+    media.start('audio/elm.wav', 1, events)
+    clips.at(-1)!.reject(Object.assign(Error(), { name }))
+    await Promise.resolve()
+    media.stop()
+  }
+  assert.deepEqual(log, ['started', 'ended', 'error', 'blocked', 'error'])
 })

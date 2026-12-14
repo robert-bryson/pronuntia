@@ -3,19 +3,19 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { chromium, firefox, type BrowserContext, type Page } from 'playwright'
-import cases from '../fixtures/dom-cases.json' with { type: 'json' }
+import { hiddenRank, oakHeading, poppyHeading } from '../fixtures/dom.ts'
 
 const extension = resolve('dist/chromium')
 const userscript = resolve('dist/pronuntia.user.js')
-const poppy = 'https://www.inaturalist.org' + cases[0]!.path
-const observation = 'https://inaturalist.org' + cases[1]!.path
+const poppy = 'https://www.inaturalist.org' + poppyHeading.path
+const observation = 'https://inaturalist.org' + oakHeading.path
 const destination = 'https://inaturalist.org/taxa/48627'
 const forum = 'https://forum.inaturalist.org/'
 const pages = new Map([
-  [poppy.split('#')[0]!, cases[0]!.html],
-  [observation, cases[1]!.html + cases[20]!.html],
+  [poppy.split('#')[0]!, poppyHeading.html],
+  [observation, oakHeading.html + hiddenRank.html],
   [destination, '<h1>Taxon detail</h1>'],
-  [forum, cases[0]!.html]
+  [forum, poppyHeading.html]
 ])
 
 async function fixture(context: BrowserContext) {
@@ -45,7 +45,9 @@ async function exercise(page: Page, load: (url: string) => Promise<void>) {
   await speaker.press('Enter')
   const panel = page.getByRole('region', { name: 'Pronunciation' })
   await panel.waitFor()
-  assert.match(await panel.getByRole('status').innerText(), /Synthesized estimate/)
+  assert.equal(await panel.getByRole('heading').innerText(), 'Eschscholzia californica')
+  // The real catalog can acquire a reviewed guide or recording for this name.
+  assert.match(await panel.getByRole('status').innerText(), /^(Recording|Synthesized estimate|Synthesized · reviewed guide \(estimate\)) · /)
   assert.equal(page.url(), poppy)
   const replay = panel.getByRole('button', { name: 'Replay' })
   assert.equal(await replay.evaluate(b => b.matches(':focus')), true)
@@ -115,18 +117,20 @@ test('500-card userscript performance fixture', async t => {
   t.after(() => browser.close())
   const page = await browser.newPage()
   const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  const origin = 'https://fixture.invalid'
   await page.route('**/*', route => {
-    const path = new URL(route.request().url()).pathname
-    if (path === '/fixtures/performance.html') {
+    const url = route.request().url()
+    if (url === origin + '/fixtures/performance.html') {
       return route.fulfill({ contentType: 'text/html', body: readFileSync('fixtures/performance.html') })
     }
-    if (path === '/dist/pronuntia.user.js') {
+    if (url === origin + '/dist/pronuntia.user.js') {
       return route.fulfill({ contentType: 'text/javascript', body: readFileSync(userscript) })
     }
-    errors.push(path)
+    errors.push(url)
     return route.abort()
   })
-  await page.goto('https://fixture.invalid/fixtures/performance.html')
+  await page.goto(origin + '/fixtures/performance.html')
   const result = page.locator('#result[data-pass]')
   await result.waitFor()
   t.diagnostic(await result.innerText())

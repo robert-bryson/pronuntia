@@ -1,20 +1,54 @@
-# Pronuntia 0.1.1
+# Pronuntia 0.1.2
 
-This desktop preview uses local English speech to play a scientific name, slow it down or practice each word. Pronunciations are estimates. The catalog has no approved readings or recordings yet.
+This desktop preview reads scientific names on iNaturalist with a local English voice. Pronunciations are estimates. The catalog has no approved readings or recordings.
 
-## Changes in 0.1.1
+## Changes
 
-- The new Firefox build has a stable Gecko ID and declares no data collection. Page access remains limited to the two iNaturalist hosts listed in [the privacy notice](PRIVACY.md).
-- Escape closes the panel on the first press and returns focus to the speaker. Opening the panel clears duplicate empty carets that could consume the first Escape in Firefox. Selected text and editor carets are preserved.
+- The player checks the local voice list before speech. If the list stays empty, **Retry** becomes available after seven seconds.
+- After a recording fails, **Retry** can repeat the speech request directly.
+- A site control keeps its Escape key events. Escape in the panel returns focus to the speaker.
+- The extension removes speakers from detached cards and frames. It also checks names when a disclosure opens or closes.
+- Incomplete hybrid names no longer get speakers. Conflicting taxon IDs prevent the use of a reviewed reading.
+- The catalog checks source URLs and rejects linked files in place of regular entries or recordings.
 
-## Try one build at a time
+The Firefox ID and the two permitted iNaturalist sites are unchanged. Read `PRIVACY.md` in the release folder or at the project root.
 
-**Firefox extension.** Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on…** and select `pronuntia-0.1.1-firefox.xpi`. From a source build, select `dist/firefox/manifest.json`. This unsigned preview uses Firefox's [temporary loader](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/). Choose **Remove** when done or restart Firefox.
+## Check the files
 
-**Chromium.** Extract the ZIP to a permanent folder, turn on Developer mode in the extensions page, choose **Load unpacked** and select the folder containing the manifest.
+Keep the previous release in a separate folder. On macOS, run `shasum -a 256 -c SHA256SUMS` in the folder that contains all release files. If a check fails, stop the installation.
 
-**Userscript.** Paste the complete userscript into a new script in your userscript manager. Save it and refresh iNaturalist. Disable any earlier prototype first.
+## Load one build
 
-Refresh [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica). Click the speaker and press Escape once, then press Enter to play again. If a local voice is unavailable, the panel explains how to retry.
+Disable any previous copy first.
 
-See [the test log](TESTED.md) for the live results and remaining checks. Verify downloads with `shasum -a 256 -c SHA256SUMS` in a folder with all listed assets. For rollback, remove the current build, load a previous extension or paste the previous userscript, and refresh. This preview has no automatic updater.
+### Firefox
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Select **Load Temporary Add-on…**.
+3. Select `pronuntia-0.1.2-firefox.xpi`. For a source build, select `dist/firefox/manifest.json`.
+
+This XPI is unsigned. Firefox removes the [temporary extension](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) at restart. To remove it sooner, select **Remove** on the debugging page.
+
+### Chrome or Edge
+
+1. Extract `pronuntia-0.1.2-chromium.zip` to a permanent folder.
+2. Open `chrome://extensions` or `edge://extensions`.
+3. Enable **Developer mode**.
+4. Select **Load unpacked**.
+5. Select the folder that contains `manifest.json`.
+
+### Userscript
+
+1. Create a script in your userscript manager.
+2. Replace the editor contents with the complete `pronuntia.user.js` file.
+3. Save the script.
+
+## Check operation
+
+1. Open or reload [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica).
+2. Select the speaker beside *Eschscholzia californica*.
+3. Press **Escape** once with focus on the speaker or panel.
+4. Check that the panel closes and focus returns to the speaker.
+5. Press **Enter** to play the name again.
+
+See the [test log](TESTED.md) for results and open checks. This preview has no automatic updater. To restore a previous version, remove the current copy. Load the previous files with the applicable procedure above. Reload the page.

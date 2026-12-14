@@ -1,5 +1,6 @@
 <!doctype html>
 <meta charset="UTF-8">
+<link rel="icon" href="data:,">
 <title>Pronuntia · 500-card test</title>
 <style>
   body { font: 16px/1.4 system-ui; padding: 1em }
@@ -13,7 +14,6 @@
   const grid = document.querySelector('main')
   const result = document.querySelector('#result')
   const frame = window.requestAnimationFrame.bind(window)
-  const query = document.querySelectorAll.bind(document)
   const times = []
   let tracking = false
   let scans = 0
@@ -23,9 +23,12 @@
     fn(ts)
     if (tracking) times.push(performance.now() - start)
   })
-  document.querySelectorAll = selector => {
-    if (tracking) scans++
-    return query(selector)
+  for (const root of [document, document.documentElement, document.body]) {
+    const query = root.querySelectorAll.bind(root)
+    root.querySelectorAll = selector => {
+      if (tracking) scans++
+      return query(selector)
+    }
   }
   function card(i) {
     const article = document.createElement('article')
@@ -44,6 +47,11 @@
     await next()
     if (grid.querySelectorAll(selector).length !== 500) throw Error('Expected 500 initial speakers')
     tracking = true
+    // Count full scans on a global class change separately from per-card costs.
+    document.body.classList.add('modal-open')
+    await Promise.resolve()
+    await next()
+    times.length = 0
     for (let i = 0; i < 100; i++) {
       const old = grid.children[200]
       const replacement = card(i + 1)

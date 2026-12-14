@@ -1,9 +1,12 @@
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { draft } from '../fixtures/catalog.ts'
 import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { JSDOM } from 'jsdom'
-import cases from '../fixtures/dom-cases.json' with { type: 'json' }
+import { draft } from '../fixtures/catalog.ts'
+import { poppyHeading } from '../fixtures/dom.ts'
 import { compile, loadCatalog } from '../scripts/catalog.ts'
 import { resolve } from '../src/core/resolve.ts'
 
@@ -49,6 +52,17 @@ for (const [name, entries] of Object.entries({
   'unrelated practice hint': [{ ...draft, variants: [{ ...base, words: [{word:'Pinus',hint:'x',speakAs:'y'}] }] }]
 })) test('catalog rejects ' + name, () => assert.throws(() => compile(entries)))
 
+test('guide links must use HTTPS and a valid, non-local DNS name', () => {
+  const guide = (url: string) => compile([{ ...draft, variants: [{ ...base, references: [url] }] }])
+  for (const url of [
+    'https://localhost/guide', 'https://printer.local/', 'https://intranet/', 'https://sub.localhost./',
+    'https://127.1/', 'https://[::1]/', 'https://192.168.0.1/', 'https://0x7f000001/',
+    'https://@example.org/', 'https://example.org/a\x00b', 'https://example.org/a\x7fb',
+    'https://a..example.org/', 'https://example.org\\other', 'https://[invalid/'
+  ]) assert.throws(() => guide(url), /safe-https/, url)
+  assert.doesNotThrow(() => guide('https://plants.example.org/a%20b?language=en#guide'))
+  assert.doesNotThrow(() => guide('https://münchen.example.org/'))
+})
 
 // Short silent PCM test vector. Never written to the project or shipped.
 function wav() {
@@ -76,6 +90,44 @@ const clip = {
 function sample(metadata: object, bytes = wav()) {
   return compile([{ ...draft, variants: [{ ...reviewed, clip: metadata }] }], () => bytes)
 }
+
+function diskCatalog(t: TestContext) {
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), 'pronuntia-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const root = join(dir, 'catalog')
+  mkdirSync(join(root, 'entries'), { recursive: true })
+  mkdirSync(join(root, 'audio'))
+  const entry = join(root, 'entries/test.json')
+  const audio = join(root, clip.file)
+  writeFileSync(entry, JSON.stringify({ ...draft, variants: [{ ...reviewed, clip }] }))
+  writeFileSync(audio, wav())
+  return { root, entry, audio, dir }
+}
+
+test('disk catalog verifies the exact bytes and rejects oversized files before decoding', t => {
+  const { root, audio } = diskCatalog(t)
+  assert.deepEqual(loadCatalog(root).audio.get(clip.file), wav())
+  truncateSync(audio, 1048577)
+  assert.throws(() => loadCatalog(root), /Unsafe catalog file/)
+})
+
+for (const target of ['entry', 'audio', 'audio folder'] as const) {
+  test('catalog rejects a symbolic link for the ' + target, t => {
+    const { root, entry, audio, dir } = diskCatalog(t)
+    const path = target === 'entry' ? entry : target === 'audio' ? audio : join(root, 'audio')
+    const outside = join(dir, 'outside')
+    renameSync(path, outside)
+    symlinkSync(outside, path)
+    assert.throws(() => loadCatalog(root), /Unsafe catalog file/)
+  })
+}
+
+test('recording sources use the same URL policy and a clip can have only one owner', () => {
+  assert.throws(() => sample({ ...clip, source: 'https://[::1]/credit' }), /safe-https/)
+  const variants = [{ ...reviewed, clip }, { ...alternate, clip }]
+  assert.throws(() => compile([{ ...record, variants }], wav), /Duplicate clip/)
+  assert.throws(() => compile([{ ...draft, variants: [{ ...reviewed, clip }] }]), /Missing audio/)
+})
 
 test('eligible clips provide recording credits and never ship with a userscript', () => {
   const result = sample(clip)
@@ -114,13 +166,17 @@ test('recording failure switches to the reviewed estimate and choices keep the c
   const { artifacts } = await import('../scripts/artifacts.ts')
   const pack = compile([{ ...record, variants: [{ ...reviewed, clip }, alternate] }], wav)
   const js = (await artifacts(pack)).get('chromium/content.js')!
-  const { window: win } = new JSDOM(cases[0]!.html, {
+  const { window: win } = new JSDOM(poppyHeading.html, {
     runScripts: 'outside-only', url: 'https://www.inaturalist.org/taxa/48225', pretendToBeVisual: true
   })
   const played: string[] = []
   const api = Object.assign(new win.EventTarget(), {
     getVoices: () => [{ lang: 'en-US', localService: true }],
-    speak: (item: { text: string }) => played.push(item.text),
+    speak(item: SpeechSynthesisUtterance) {
+      played.push(item.text)
+      if (played.length === 2) item.onerror!({ error: 'not-allowed' } as SpeechSynthesisErrorEvent)
+      else item.onend!(new win.Event('end') as SpeechSynthesisEvent)
+    },
     cancel() {}
   })
   let reject!: (reason: Error) => void
@@ -145,16 +201,26 @@ test('recording failure switches to the reviewed estimate and choices keep the c
   win.document.querySelector('button')!.click()
   assert.match(status.textContent!, /Recording/)
   assert.equal(panel.querySelector('a')?.textContent, 'Test fixture')
+  const credits = panel.querySelector('.links')!
+  const credit = credits.querySelector('span')!
+  assert.equal(credit.hidden, false)
+  assert.match(credit.textContent!, /Test fixture · Test · CC0-1.0 · none/)
   assert.deepEqual(played, ['chrome-extension://id/audio/test.wav'])
   reject(new Error('decode failed'))
   await Promise.resolve()
   assert.match(status.textContent!, /reviewed guide \(estimate\)/)
+  assert.equal(credit.hidden, true)
   assert.equal(played[1], reviewed.speakAs)
+  assert.match(status.textContent!, /blocked/)
+  const retry = [...panel.querySelectorAll('button')].find(b => b.textContent === 'Retry')!
+  retry.click()
+  assert.equal(played[2], reviewed.speakAs, 'Retry must run speech during the new user gesture')
+  assert.match(status.textContent!, /Finished/)
   const select = panel.querySelector('select')!
   assert.equal(select.options.length, 2)
   select.value = 'alt'
   select.dispatchEvent(new win.Event('change'))
-  assert.equal(played[2], alternate.speakAs)
+  assert.equal(played[3], alternate.speakAs)
   const guide = panel.querySelector('a')!
   assert.equal(guide.href, 'https://example.org/two')
   assert.equal(guide.rel, 'noopener noreferrer')

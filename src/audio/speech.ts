@@ -18,11 +18,12 @@ export function speechPort(win: Window & typeof globalThis, changed = () => {}):
   return {
     availability() {
       if (!api || !win.SpeechSynthesisUtterance) return 'unsupported'
-      if (!selected) refresh()
+      // Revalidate at the playback boundary even when voiceschanged was missed.
+      refresh()
       return selected ? 'ready' : voices.length ? 'missing' : 'waiting'
     },
     start(text, rate, events) {
-      if (!selected) return events.failed('error')
+      if (!selected?.localService) return events.failed('error')
       const utterance = new win.SpeechSynthesisUtterance(text)
       utterance.voice = selected
       utterance.lang = selected.lang

@@ -14,6 +14,9 @@ export type State = {
   retry: 'none' | 'ready' | 'waiting'
 }
 
+const speechTimeout = 7000
+const recordingTimeout = 4500
+
 export class Controller {
   private serial = 0
   private timer?: ReturnType<typeof setTimeout>
@@ -42,6 +45,7 @@ export class Controller {
   voicesChanged() {
     if (!this.waiting) return
     const voices = this.speech.availability()
+    if (voices !== 'waiting') clearTimeout(this.timer)
     if (voices === 'missing') {
       this.report({ source: 'speech', message: 'Install a local English voice to play this name.', retry: 'ready' })
     } else if (voices === 'ready') {
@@ -60,6 +64,12 @@ export class Controller {
       const availability = this.speech.availability()
       if (availability !== 'ready') {
         this.waiting = availability !== 'unsupported'
+        if (availability === 'waiting') {
+          // Some browsers never fire voiceschanged. Retry still needs a user gesture.
+          this.timer = setTimeout(() => {
+            if (this.serial === id && this.waiting) status('No voices loaded. Check your local English voices.', 'ready')
+          }, speechTimeout)
+        }
         return status({
           waiting: 'Waiting for voices',
           missing: 'Install a local English voice to play this name.',
@@ -93,7 +103,7 @@ export class Controller {
       }
     }
     status('Starting…')
-    this.timer = setTimeout(() => events.failed('timeout'), clip ? 4500 : 7000)
+    this.timer = setTimeout(() => events.failed('timeout'), clip ? recordingTimeout : speechTimeout)
     try {
       if (clip) clip.start(item.file!, slow ? 0.75 : 1, events)
       else port.start(item.text, slow ? 0.62 : 0.9, events)

@@ -1,16 +1,7 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync, realpathSync } from 'node:fs'
-import { resolve } from 'node:path'
 import type { Clip } from '../src/core/resolve.ts'
 
 export type AuthoredClip = Clip & { bytes: number; durationMs: number; sha256: string }
-
-export function readAudio(file: string) {
-  const path = resolve('catalog', file)
-  const stat = lstatSync(path)
-  if (!stat.isFile() || realpathSync(path) !== path || stat.size > 1048576) throw new Error('Unsafe clip ' + file)
-  return readFileSync(path)
-}
 
 // The pilot accepts canonical 44-byte PCM headers only. Extra metadata,
 // compressed formats and trailing data are deliberately outside the allowlist.

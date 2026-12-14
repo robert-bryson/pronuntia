@@ -1,6 +1,7 @@
 import type { State } from '../audio/controller.ts'
 import { practiceWords, type Decision, type Playback } from '../core/resolve.ts'
-import { button, element, icon, panelId, speakerSelector } from './controls.ts'
+import { button, element, icon, panelId } from './controls.ts'
+import { collapseEmptyBodyCarets, listenForEscape } from './keyboard.ts'
 import { panelStyles, speakerStyles } from './styles.ts'
 
 function reference(title: string, url: string) {
@@ -14,20 +15,8 @@ function reference(title: string, url: string) {
 type Actions = {
   play(item: Playback, slow: boolean): void
   choose(variant: string): void
+  getSpeaker(): HTMLButtonElement | undefined
   close(restoreFocus: boolean): void
-}
-
-// Firefox can expose multiple empty body carets as a selection. Some keyboard
-// shortcuts then consume both Escape events to clear it. Preserve text and
-// editor ranges, and only normalize the empty body carets when opening.
-function collapseEmptyBodyCarets() {
-  const selection = document.getSelection()
-  if (!selection || selection.rangeCount < 2 || document.body.isContentEditable) return
-  for (let i = 0; i < selection.rangeCount; i++) {
-    const range = selection.getRangeAt(i)
-    if (!range.collapsed || range.startContainer !== document.body) return
-  }
-  selection.collapseToStart()
 }
 
 export function createPanel(actions: Actions) {
@@ -52,6 +41,7 @@ export function createPanel(actions: Actions) {
 
   let plan: Decision
   let last: Playback
+  let retryItem: Playback
   let slow = false
   function play(item: Playback, slower = false) {
     last = item
@@ -79,7 +69,7 @@ export function createPanel(actions: Actions) {
   replay.prepend(icon('replay'))
   const slower = button('Slower', () => play(plan, true))
   slower.prepend(icon('slow'))
-  const retry = button('Retry', () => play(last, slow))
+  const retry = button('Retry', () => actions.play(retryItem, slow))
   retry.hidden = true
   row.append(replay, slower, retry)
   const practice = element('div', '', 'practice')
@@ -89,42 +79,30 @@ export function createPanel(actions: Actions) {
   shadow.append(element('style', panelStyles), header, section)
   document.body.append(host)
 
-  // Capture before document shortcuts. Fall back to keyup only when keydown
-  // never arrived, so a release cannot dismiss a newly opened panel.
-  let escapeOwner: 'page' | 'panel' | undefined
-  function escape(e: KeyboardEvent) {
-    if (e.key !== 'Escape') return
-    const released = e.type === 'keyup'
-    const previous = escapeOwner
-    if (released) escapeOwner = undefined
-    if (previous && (released || e.repeat)) {
-      if (previous === 'panel') e.stopPropagation()
-      return
-    }
-    if (!released) escapeOwner = 'page'
-    if (host.hidden || e.isComposing) return
+  const stopListening = listenForEscape(host, actions.getSpeaker, () => actions.close(true))
 
-    const path = e.composedPath()
-    const target = path[0]
-    const inPanel = path.includes(host)
-    if (!inPanel && target instanceof Element) {
-      if (target.closest('input, textarea, select, [role="textbox"], [contenteditable]:not([contenteditable="false"])')) return
-      if (e.defaultPrevented && !target.closest(speakerSelector)) return
+  // Keep source links and their keyboard focus across playback state changes.
+  const credit = element('span')
+  function showSources(reading: Decision['reading']) {
+    links.replaceChildren()
+    if (!reading) return
+    links.append(reading.convention.replaceAll('-', ' '))
+    const clip = reading.clip
+    if (clip) {
+      credit.replaceChildren(' · ', reference(clip.attribution, clip.source),
+        ' · ' + clip.creator + ' · ' + clip.license + ' · ' + clip.edits)
+      links.append(credit)
     }
-    if (!released) escapeOwner = 'panel'
-    e.stopPropagation()
-    e.preventDefault()
-    actions.close(true)
+    reading.references.forEach((url, i) => links.append(' · ', reference('Guide ' + (i + 1), url)))
   }
-  function resetEscape() { escapeOwner = undefined }
-  window.addEventListener('keydown', escape, true)
-  window.addEventListener('keyup', escape, true)
-  window.addEventListener('blur', resetEscape)
 
   return {
     show(decision: Decision, slower: boolean, keyboard: boolean) {
+      if (host.parentNode !== document.body) document.body.append(host)
+      if (style.parentNode !== document.head) document.head.append(style)
       if (host.hidden) collapseEmptyBodyCarets()
       plan = decision
+      showSources(plan.reading)
       title.textContent = plan.label
       variants.hidden = plan.alternatives.length < 2
       variants.replaceChildren(...plan.alternatives.map(v => {
@@ -147,24 +125,16 @@ export function createPanel(actions: Actions) {
       status.textContent = target + source + ' · ' + state.message
       hint.textContent = last.hint ?? ''
       hint.hidden = !last.hint
+      // A failed recording may have fallen back to blocked speech. Retry the
+      // failed operation immediately, while the click still grants activation.
+      retryItem = state.source === 'speech' && last.file ? { ...last, file: undefined } : last
       retry.hidden = state.retry === 'none'
       retry.disabled = state.retry === 'waiting'
-      links.replaceChildren()
-      if (plan.reading) {
-        links.append(plan.reading.convention.replaceAll('-', ' '))
-        if (clip) {
-          links.append(' · ', reference(clip.attribution, clip.source), ' · ', clip.license, ' · ', clip.edits)
-        }
-        plan.reading.references.forEach((url, i) => {
-          links.append(' · ', reference('Guide ' + (i + 1), url))
-        })
-      }
+      credit.hidden = !clip
     },
     hide() { host.hidden = true },
     dispose() {
-      window.removeEventListener('keydown', escape, true)
-      window.removeEventListener('keyup', escape, true)
-      window.removeEventListener('blur', resetEscape)
+      stopListening()
       host.remove()
       style.remove()
     }

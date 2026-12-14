@@ -2,14 +2,14 @@ import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { build } from 'esbuild'
-import cases from '../fixtures/dom-cases.json' with { type: 'json' }
+import { duplicateNames, gridCard, noCommonName, oakHeading, poppyHeading } from '../fixtures/dom.ts'
 
 const bundle = (await build({
   entryPoints: ['src/main.ts'], bundle: true, write: false, format: 'iife',
   define: { __CATALOG__: '{"byId":{},"byName":{}}', __HAS_MEDIA__: 'false' }
 })).outputFiles[0]!.text
 
-function page(t: TestContext, sample = cases[1]!, beforeLoad?: (win: JSDOM['window']) => void) {
+function page(t: TestContext, sample = oakHeading, beforeLoad?: (win: JSDOM['window']) => void) {
   const { window: win } = new JSDOM(sample.html, {
     url: 'https://www.inaturalist.org' + sample.path, runScripts: 'outside-only', pretendToBeVisual: true
   })
@@ -41,7 +41,7 @@ function page(t: TestContext, sample = cases[1]!, beforeLoad?: (win: JSDOM['wind
   return { win, doc, plays, api, voices, speakers, host, panel, button, frame, inject, get cancelled() { return cancelled } }
 }
 
-for (const sample of cases.slice(0, 2)) {
+for (const sample of [poppyHeading, oakHeading]) {
   test('one click plays only the label, keeping the original link on ' + sample.case, t => {
     const p = page(t, sample)
     p.inject()
@@ -110,7 +110,7 @@ test('activation sees synchronous changes and skips a label that is no longer el
 })
 
 test('wrapping links, repeated labels, pagehide and pageshow preserve one speaker per source', async t => {
-  const p = page(t, cases[4]!)
+  const p = page(t, duplicateNames)
   assert.equal(p.speakers().length, 2)
   assert.equal(p.speakers()[0]!.previousElementSibling?.tagName, 'A')
   p.speakers()[0]!.click()
@@ -179,7 +179,7 @@ test('a change before animation frame cannot replay a stale identity', t => {
 })
 
 test('cloning an already enhanced card does not duplicate the control', async t => {
-  const p = page(t, cases[22]!)
+  const p = page(t, gridCard)
   const card = p.doc.querySelector('.ObservationsGridItem')!
   card.after(card.cloneNode(true))
   await p.frame()
@@ -189,7 +189,7 @@ test('cloning an already enhanced card does not duplicate the control', async t 
 })
 
 test('Explore can toggle a previously block-level name or change rank without losing the link', async t => {
-  const p = page(t, cases[21]!)
+  const p = page(t, noCommonName)
   const label = p.doc.querySelector('a')!
   assert.equal(p.speakers().length, 1)
   assert.equal(p.speakers()[0]?.previousElementSibling, label)
@@ -207,7 +207,7 @@ test('Explore can toggle a previously block-level name or change rank without lo
 })
 
 test('a removed subtree cleared before the frame cannot retain the active panel', async t => {
-  const p = page(t, cases[22]!)
+  const p = page(t, gridCard)
   p.speakers()[0]!.click()
   const card = p.doc.querySelector('.ObservationsGridItem')!
   card.remove()
@@ -218,10 +218,105 @@ test('a removed subtree cleared before the frame cannot retain the active panel'
   assert.equal(p.cancelled, 1)
 })
 
+test('synchronously clearing a detached card stops its playback', async t => {
+  const p = page(t, gridCard)
+  const card = p.doc.querySelector('.ObservationsGridItem')!
+  p.speakers()[0]!.click()
+  card.remove()
+  card.replaceChildren()
+  await p.frame()
+  assert.equal(p.host().hidden, true)
+  assert.equal(p.cancelled, 1)
+  assert.equal(card.querySelector('button'), null)
+})
+
+test('a card adopted by a subframe loses the top page speaker and playback', async t => {
+  const p = page(t, gridCard)
+  const frame = p.doc.createElement('iframe')
+  p.doc.body.append(frame)
+  const speaker = p.speakers()[0]!
+  speaker.click()
+  frame.contentDocument!.body.append(p.doc.querySelector('.ObservationsGridItem')!)
+  await p.frame()
+  assert.equal(frame.contentDocument!.querySelector('button'), null)
+  assert.equal(p.host().hidden, true)
+  assert.equal(p.cancelled, 1)
+  speaker.click()
+  assert.equal(p.plays.length, 1)
+})
+
+test('moving a speaker or inserting a sibling cannot separate it from its name', async t => {
+  const p = page(t, duplicateNames)
+  const [first, second] = p.speakers()
+  const anchor = first!.previousElementSibling!
+  second!.after(first!)
+  await p.frame()
+  assert.equal(anchor.nextElementSibling, first)
+  anchor.after(p.doc.createElement('span'))
+  await p.frame()
+  assert.equal(anchor.nextElementSibling, first)
+  assert.equal(p.speakers().length, 2)
+})
+
+test('a click on a displaced speaker before the next frame only restores its position', t => {
+  const p = page(t, duplicateNames)
+  const [first, second] = p.speakers()
+  const anchor = first!.previousElementSibling!
+  second!.after(first!)
+  first!.click()
+  assert.equal(p.plays.length, 0)
+  assert.equal(anchor.nextElementSibling, first)
+  first!.click()
+  assert.equal(p.plays.length, 1)
+})
+
+test('root visibility changes update hidden names without a full selector scan', async t => {
+  const p = page(t, gridCard, win => { win.document.body.hidden = true })
+  const count = () => p.doc.getElementsByTagName('button').length
+  assert.equal(count(), 0)
+  const scans = [p.doc, p.doc.documentElement, p.doc.body].map(root => t.mock.method(root, 'querySelectorAll'))
+  p.doc.body.hidden = false
+  await p.frame()
+  assert.equal(count(), 1)
+  p.doc.documentElement.setAttribute('inert', '')
+  await p.frame()
+  assert.equal(count(), 0)
+  for (const scan of scans) assert.equal(scan.mock.callCount(), 0)
+})
+
+test('a replacement page body can still show the panel and stop playback', async t => {
+  const p = page(t)
+  p.speakers()[0]!.click()
+  p.doc.body.innerHTML = gridCard.html
+  await p.frame()
+  assert.equal(p.cancelled, 1)
+  p.speakers()[0]!.click()
+  assert.equal(p.host()?.hidden, false)
+  p.button('Close').click()
+  assert.equal(p.cancelled, 2)
+})
+
+test('opening and closing a disclosure reconciles its visible names', async t => {
+  const p = page(t, {
+    ...gridCard,
+    html: '<style>details:not([open]) .sciname {display:none}</style><details>' + gridCard.html + '</details>'
+  })
+  const disclosure = p.doc.querySelector('details')!
+  assert.equal(p.speakers().length, 0)
+  disclosure.open = true
+  await p.frame()
+  assert.equal(p.speakers().length, 1)
+  p.speakers()[0]!.click()
+  disclosure.open = false
+  await p.frame()
+  assert.equal(p.speakers().length, 0)
+  assert.equal(p.host().hidden, true)
+})
+
 for (const target of ['speaker', 'panel'] as const) {
   for (const scenario of ['cancelled by site', 'stopped at document', 'release only'] as const) {
     test('one Escape dismisses from ' + target + ' when ' + scenario, t => {
-      const p = page(t, cases[1]!, win => {
+      const p = page(t, oakHeading, win => {
         if (scenario === 'cancelled by site') win.addEventListener('keydown', e => e.preventDefault(), true)
         if (scenario === 'stopped at document') {
           win.document.addEventListener('keydown', e => e.stopImmediatePropagation(), true)
@@ -270,8 +365,37 @@ test('Escape owned by a page editor or IME stays with the page', t => {
   assert.equal(p.host().hidden, false)
 })
 
+test('Escape reaches an unrelated page dialog without closing the practice panel', t => {
+  const p = page(t)
+  p.speakers()[0]!.click()
+  const dialog = p.doc.createElement('dialog')
+  const other = p.doc.createElement('button')
+  dialog.open = true
+  dialog.append(other)
+  p.doc.body.append(dialog)
+  other.focus()
+  const keys: string[] = []
+  for (const type of ['keydown', 'keyup']) {
+    dialog.addEventListener(type, e => keys.push(e.type))
+    other.dispatchEvent(new p.win.KeyboardEvent(type, { key: 'Escape', bubbles: true, cancelable: true }))
+  }
+  assert.deepEqual(keys, ['keydown', 'keyup'])
+  assert.equal(p.doc.activeElement, other)
+  assert.equal(p.host().hidden, false)
+  assert.equal(p.cancelled, 0)
+})
+
+test('Escape still dismisses a pointer-opened panel when the body has focus', t => {
+  const p = page(t)
+  const speaker = p.speakers()[0]!
+  speaker.dispatchEvent(new p.win.MouseEvent('click', { bubbles: true, detail: 1 }))
+  p.doc.body.dispatchEvent(new p.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  assert.equal(p.doc.activeElement, speaker)
+  assert.equal(p.host().hidden, true)
+})
+
 test('one press never closes a second panel opened before key release', t => {
-  const p = page(t, cases[4]!)
+  const p = page(t, duplicateNames)
   const [first, second] = p.speakers()
   const key = (type: string) => new p.win.KeyboardEvent(type, { key: 'Escape', bubbles: true, cancelable: true })
   first!.click()
@@ -304,7 +428,7 @@ function multiRange(win: JSDOM['window'], second: Range) {
 }
 
 test('first Escape reaches the panel when a shortcut would clear two empty body carets', t => {
-  const p = page(t, cases[1]!, win => {
+  const p = page(t, oakHeading, win => {
     const second = win.document.createRange()
     second.setStart(win.document.body, 0)
     const selection = multiRange(win, second)

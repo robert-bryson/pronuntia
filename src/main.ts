@@ -9,6 +9,7 @@ import { createPanel } from './ui/panel.ts'
 function mount() {
   let active: Binding | undefined
   const panel = createPanel({
+    getSpeaker: () => active?.control,
     play(item, slow) {
       // A React update can land between the last animation frame and a click.
       if (active) observer.refresh(active.label)
