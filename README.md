@@ -98,6 +98,7 @@ After a rebuild, reload the extension or replace the userscript. Then reload the
 
 ## Project documents
 
+- [Implementation roadmap and future features](docs/ROADMAP.md)
 - [Contribution and rollback instructions](CONTRIBUTING.md)
 - [Source and media credits](CREDITS.md)
 - [Release notes](docs/RELEASE.md)

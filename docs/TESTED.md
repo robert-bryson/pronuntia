@@ -89,7 +89,6 @@ Edge, Identify, alternate Explore layouts, localized pages, and Firefox for Andr
 
 Compare each name with a documented source on two systems. Record the browser, operating system, voice, convention, source link, and verdict for each trial. A playback event cannot establish correct stress.
 
-(eval):5: parse error near `end'
 | Scientific name | Listening focus | Two-voice review |
 | --- | --- | --- |
 | Eschscholzia californica | California poppy, genus stress | Pending |
