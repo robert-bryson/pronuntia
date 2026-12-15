@@ -12,7 +12,10 @@ export type State = {
   source: 'recording' | 'speech'
   message: string
   retry: 'none' | 'ready' | 'waiting'
+  completed?: true
 }
+
+export const speechRate = (slow: boolean) => slow ? 0.62 : 0.9
 
 const speechTimeout = 7000
 const recordingTimeout = 4500
@@ -89,7 +92,7 @@ export class Controller {
         if (this.serial !== id) return
         this.active = undefined
         this.stop()
-        status('Finished')
+        this.report({ source, message: 'Finished', retry: 'none', completed: true })
       },
       failed: reason => {
         if (this.serial !== id) return
@@ -106,7 +109,7 @@ export class Controller {
     this.timer = setTimeout(() => events.failed('timeout'), clip ? recordingTimeout : speechTimeout)
     try {
       if (clip) clip.start(item.file!, slow ? 0.75 : 1, events)
-      else port.start(item.text, slow ? 0.62 : 0.9, events)
+      else port.start(item.text, speechRate(slow), events)
     } catch { events.failed('error') }
   }
 }

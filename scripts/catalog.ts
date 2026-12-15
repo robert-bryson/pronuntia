@@ -1,10 +1,10 @@
 import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
-import { isIP } from 'node:net'
 import { join, resolve } from 'node:path'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import formats from 'ajv-formats'
 import schema from '../contracts/entry.schema.json' with { type: 'json' }
 import { normalize, practiceTokens, rankFits, validName } from '../src/core/name.ts'
+import { safeReference } from '../src/core/reference.ts'
 import { indexRecords, taxonKey, type Reading, type TaxonRecord } from '../src/core/resolve.ts'
 import { verify, type AuthoredClip } from './media.ts'
 
@@ -13,17 +13,7 @@ type Authored = Omit<TaxonRecord, 'variants'> & {
 }
 const ajv = new Ajv2020({ strict: true, strictRequired: false, allErrors: true })
 formats(ajv, ['date'])
-ajv.addFormat('safe-https', value => {
-  if (!/^https:\/\/[^/?#@]+(?:[/?#]|$)/i.test(value) || /[\\\s\p{Cc}]/u.test(value)) return false
-  try {
-    // Parse before checking for IP literals. URL canonicalizes numeric IPv4
-    // aliases and converts international domain names to ASCII.
-    const host = new URL(value).hostname.replace(/\.$/, '')
-    if (isIP(host) || host.length > 253 || /(?:^|\.)(?:localhost|local|internal|home\.arpa)$/.test(host)) return false
-    const labels = host.split('.')
-    return labels.length > 1 && labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
-  } catch { return false }
-})
+ajv.addFormat('safe-https', safeReference)
 const validate = ajv.compile<Authored>(schema)
 
 export function compile(entries: unknown[], read?: (file: string) => Buffer) {

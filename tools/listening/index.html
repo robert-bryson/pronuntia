@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Pronuntia · Listening trials</title>
+<style>
+*{box-sizing:border-box} body{margin:0 auto;padding:30px 20px 64px;max-width:1000px;background:#f6f5ee;color:#193e31;font:16px/1.45 system-ui,sans-serif}
+header,.line,.actions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid #c8d3c8;padding-bottom:15px}
+.brand{display:inline-flex;gap:8px;align-items:center;font-size:19px;font-weight:700}
+.tag,small{font-weight:650;letter-spacing:.1em;text-transform:uppercase;font-size:12px;color:#536d5d}
+h1,h2,p{margin:0}h1{font:normal clamp(32px,5vw,46px)/1.2 Georgia,serif;margin:25px 0 6px;overflow-wrap:anywhere}
+h2{font-size:19px}p,.muted{color:#496458;font-size:14px}
+main{display:grid;gap:20px;margin:24px 0}section{padding:22px;background:white;border:1px solid #d7e0d5;border-radius:16px;display:grid;gap:16px;min-width:0}
+.fields,.pairs{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.setup{grid-template-columns:1fr 1fr 124px}
+label{display:grid;gap:5px;align-content:start;font-weight:600;font-size:14px;min-width:0}
+button,input,select,textarea{font:inherit;font-size:15px;border-radius:9px;border:1px solid #acc2b7;color:#163e2f;padding:10px;background:white;min-width:0;width:100%;font-weight:400;min-height:44px}
+textarea{resize:vertical}button{cursor:pointer;font-weight:600;width:auto;padding-inline:16px;background:#eff5ef}
+button.primary{background:#185d41;color:white;border-color:#185d41}button:hover:enabled{filter:brightness(.93)}
+button:disabled{cursor:default;opacity:.55}a{color:#185d41;text-underline-offset:3px}
+:focus-visible{outline:3px solid #3076b8;outline-offset:3px}
+.pair{display:flex;flex-direction:column;gap:10px;padding:15px;border-radius:12px;background:#f4f6f1;min-width:0;border:1px solid #e0e7df}
+.pair button{margin-top:auto}.pair[data-done]{border-color:#317955}.pair[data-done] small:after{content:' · Finished';color:#145b3e}
+#spelling{font:italic 24px/1.3 Georgia,serif;overflow-wrap:anywhere}
+#progress{flex:1;min-width:160px}#sources{display:flex;gap:12px;flex-wrap:wrap}
+#results{padding-left:20px;margin:0;font-size:14px;overflow-wrap:anywhere}#results:empty{display:none}
+[hidden]{display:none!important}
+@media(max-width:650px){body{padding:20px 12px 48px}.fields,.pairs{grid-template-columns:1fr}section{padding:16px}.actions button{flex:1}}
+</style>
+</head>
+<body>
+<header>
+ <span class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#236247" d="M15 30V15h2v15M16 29Q4 29 3 18q12 1 13 11m0-6q2-9 13-10-2 10-13 10"/><path fill="#e78216" d="M16 18Q4 18 4 5q7 0 12 6Q22 4 28 4q-1 14-12 14"/><path fill="#ffb938" d="M16 16Q9 10 16 2q7 8 0 14"/></svg> Pronuntia</span>
+ <span class="tag">Listening trials · Local only</span>
+</header>
+<h1>Compare two pronunciations</h1>
+<p>These are unreviewed trials. Check the stress, syllables, and word boundaries against a source.</p>
+<main>
+ <section aria-label="Compare speech">
+  <div class="fields setup">
+   <label>Scientific name<select id="sample"></select></label>
+   <label>Local English voice<select id="voice"></select></label>
+   <label>Speed<select id="rate"><option value="normal">Normal</option><option value="slow">Slow</option></select></label>
+  </div>
+  <div class="line"><h2 id="common"></h2><div id="sources"></div></div>
+  <p id="guide"></p>
+  <div class="pairs">
+   <div class="pair" id="a"><small>A · Scientific spelling</small><div id="spelling"></div><button id="raw" class="primary">Play spelling</button></div>
+   <div class="pair" id="b"><label><small>B · Proposed speech</small><textarea id="proposal" maxlength="300" rows="2" spellcheck="false"></textarea></label><button id="candidate" class="primary">Play proposal</button></div>
+  </div>
+  <div class="line"><p role="status" id="progress">Build the listening page with npm run listen.</p><button id="stop" disabled>Stop</button></div>
+ </section>
+ <section aria-labelledby="heading">
+  <div class="line"><h2 id="heading">Record a comparison</h2><small id="count">0 trials</small></div>
+  <div class="fields">
+   <label>Browser and operating system<input id="system" maxlength="120" placeholder="Firefox 162, macOS 27.2" required></label>
+   <label>Reference used<input type="url" id="source" maxlength="1500" placeholder="https://…" required></label>
+   <label>Change from A to B<select id="effect"><option value="">Choose an outcome</option><option>Improved</option><option>Same</option><option>Worse</option><option>Unclear</option></select></label>
+   <label>Verdict<select id="verdict"><option value="">Choose a verdict</option><option>Accept</option><option>Revise</option><option>Uncertain</option></select></label>
+  </div>
+  <label>Reason<textarea id="notes" rows="2" maxlength="500" placeholder="Compare the stressed syllables and describe any errors." required></textarea></label>
+  <p id="help">Finish both samples with one voice and speed. Complete all fields to add a row.</p>
+  <div class="actions"><button class="primary" id="save" disabled>Add trial</button><button id="download" disabled>Export JSON</button></div>
+  <ol id="results"></ol><p id="summary" aria-live="polite"></p>
+ </section>
+</main>
+<p>Export your results before closing this page. Repeat on a second system with a different local voice. A trial cannot approve a catalog entry.</p>
+<!-- LISTENING_SCRIPT -->
+</body></html>

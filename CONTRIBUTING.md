@@ -29,6 +29,20 @@ Use the [entry schema](contracts/entry.schema.json) for required fields.
 
 The compiler checks URL syntax offline. Use a domain name with at least two parts. Do not use an IP address, local host, embedded credentials, control characters, or backslashes. The check cannot confirm the destination or detect a redirect to a private address.
 
+## Compare two pronunciations
+
+1. Run `npm run listen` in the project folder.
+2. Open `local/listening.html` in a desktop browser. The page works offline after the build.
+3. Select a name, local English voice, and speed. Start with California poppy.
+4. Play the scientific spelling and the experimental proposal. You can edit the proposal. Repeat both samples after an edit.
+5. Check stress, syllables, and word boundaries against a source. Enter its public HTTPS address. The suggested links are research leads.
+6. Enter the browser and OS. Choose the outcome and verdict. Explain the decision.
+7. Select **Add trial**. The summary uses the latest result per name for each system and voice.
+8. Select **Export JSON** before you close the page. The export includes every saved row.
+9. Repeat on a second system with a different local voice. Compare the two exports. If a respelling causes a new error, revise it or retain only a verified hint.
+
+The [listening tool](tools/listening/main.ts) keeps trials in memory. It cannot approve a reading or change the catalog. Keep exports outside Git. The [NC State guide](https://plants.ces.ncsu.edu/plants/eschscholzia-californica/) and the draft differ in their endings. Compare both before proposing an edit.
+
 ## Review a reading
 
 1. Check each source, destination, spelling, and rank.

@@ -63,6 +63,10 @@ export type Playback = {
 }
 export type Decision = Playback & { reading?: Reading; alternatives: Reading[] }
 
+export function speechText(name: string) {
+  return normalize(name.replaceAll('×', ' cross '))
+}
+
 export function resolve(catalog: Catalog, candidate: Candidate, conflict: boolean,
   requested: string | null = null, locale = 'en-US'): Decision {
   const record = conflict ? undefined : lookup(catalog, candidate)
@@ -70,7 +74,7 @@ export function resolve(catalog: Catalog, candidate: Candidate, conflict: boolea
   const reading = alternatives.find(v => v.id === requested) ?? alternatives.find(v => v.primary)
   return {
     label: candidate.name,
-    text: normalize((reading?.speakAs ?? candidate.name).replaceAll('×', ' cross ')),
+    text: speechText(reading?.speakAs ?? candidate.name),
     guided: !!reading?.speakAs,
     hint: reading?.hint,
     file: reading?.clip?.file,
