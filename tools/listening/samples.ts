@@ -3,6 +3,15 @@ import research from '../../research/sdsu.json' with { type: 'json' }
 import { speechText } from '../../src/core/resolve.ts'
 
 const draft = poppy.variants.find(v => v.id === 'poppy-en-us-a')
+const monarchGuide = 'https://dam.assets.ohio.gov/image/upload/ohiodnr.gov/documents/wildlife/backyard-wildlife/Butterflies%20and%20skippers%20of%20Ohio%20Field%20Guide%20pub204.pdf#page=2'
+
+function references(name: string) {
+  if (name === poppy.name && draft) return draft.references
+  if (name === 'Danaus plexippus') return [monarchGuide]
+  // The SDSU page for coast live oak also covers both of its varieties.
+  const page = name === 'Quercus agrifolia var. oxyadenia' ? 'Quercus agrifolia' : name
+  return research.pages.filter(url => url.endsWith('/' + page.replaceAll(' ', '_') + '/'))
+}
 
 // The spellings below are experiments for listeners. None is an endorsement.
 const experiments: [string, string, string][] = [
@@ -19,12 +28,12 @@ const experiments: [string, string, string][] = [
 ]
 
 export const samples = experiments.map(([name, common, proposed]) => {
-  const sources = name === poppy.name && draft ? draft.references :
-    research.pages.filter(url => url.endsWith('/' + name.replaceAll(' ', '_') + '/'))
+  const entry = name === poppy.name ? draft : undefined
   return {
-    name, common, proposed, sources,
+    name, common, proposed, sources: references(name),
     spelling: speechText(name.replace(' var. ', ' ')),
-    convention: name === poppy.name && draft ? draft.convention : 'US English',
-    guide: name === poppy.name && draft ? draft.hint : ''
+    convention: entry?.convention ?? 'US English',
+    guide: entry?.hint,
+    comparison: entry && 'NC State · es-SHOLT-zee-ah kal-ih-FOR-nik-ah'
   }
 })

@@ -4,13 +4,15 @@ Pronuntia 0.4.0 uses browser speech. It contains no approved pronunciation guide
 
 ## California poppy
 
-The [draft reading](catalog/entries/48225-eschscholzia-californica.json) came from the project plan. It cites the [NC State plant guide](https://plants.ces.ncsu.edu/plants/eschscholzia-californica/) and the [SDSU species page](https://plants.sdsu.edu/sdpls/plants/Eschscholzia_californica/). The compiler excludes the draft from all builds.
+The [draft reading](catalog/entries/48225-eschscholzia-californica.json) came from the project plan. It cites the [NC State plant guide](https://plants.ces.ncsu.edu/plants/eschscholzia-californica/) and the [SDSU species page](https://plants.sdsu.edu/sdpls/plants/Eschscholzia_californica/). Only the separate listening tool uses the draft. The compiler excludes it from the extension, userscript, and signing files.
 
 ## Research list
 
 The [research list](research/sdsu.json) contains 54 links for manual review. It replaces an unavailable prototype list. The source was the [SDSU class list](https://plants.sdsu.edu/sdpls/classlist.html) on December 14, 2026.
 
-The first five entries are California poppy, coast live oak, white sage, chamise, and pointleaf manzanita. The next 49 are the first remaining distinct binomial directory links. Individual pages and recordings still need verification.
+The first five entries are [California poppy](https://plants.sdsu.edu/sdpls/plants/Eschscholzia_californica/), [coast live oak](https://plants.sdsu.edu/sdpls/plants/Quercus_agrifolia/), [white sage](https://plants.sdsu.edu/sdpls/plants/Salvia_apiana/), [chamise](https://plants.sdsu.edu/sdpls/plants/Adenostoma_fasciculatum/), and [pointleaf manzanita](https://plants.sdsu.edu/sdpls/plants/Arctostaphylos_pungens/). Each page has a pronunciation reference. The coast live oak page also covers the variety in the trials. The other 49 links and all recordings still need review.
+
+For the monarch trial, see the example on page 2 of the [Ohio Department of Natural Resources field guide](https://dam.assets.ohio.gov/image/upload/ohiodnr.gov/documents/wildlife/backyard-wildlife/Butterflies%20and%20skippers%20of%20Ohio%20Field%20Guide%20pub204.pdf#page=2). The listening tool links to these sources. Reviewers must check the proposed speech against each source.
 
 [Plants of San Diego County](https://plants.sdsu.edu/sdpls/) credits Michael G. Simpson and reserves rights. Pronuntia does not download, stream, or distribute SDSU audio.
 

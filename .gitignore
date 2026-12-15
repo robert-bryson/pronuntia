@@ -1,6 +1,7 @@
 node_modules/
 dist/
 local/
+pronuntia-trials*.json
 coverage/
 test-results/
 playwright-report/

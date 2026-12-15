@@ -92,6 +92,26 @@ test('a trial requires a completed pair, source, verdict and reason before local
   assert.equal(result.reason, 'Stress <test> and syllables')
 })
 
+test('the listening tool cites the variety and monarch guides and clears sources between names', t => {
+  const f = setup(t)
+  f.fill('sample', 'Quercus agrifolia var. oxyadenia')
+  assert.match(f.field('source').value, /plants\.sdsu\.edu\/sdpls\/plants\/Quercus_agrifolia\/$/)
+  assert.equal(f.field('sources').querySelector('a')?.textContent, 'SDSU ↗')
+  f.fill('sample', 'Danaus plexippus')
+  const link = f.field('sources').querySelector('a')!
+  assert.equal(link.textContent, 'Ohio DNR · PDF ↗')
+  assert.equal(link.href, f.field('source').value)
+  assert.equal(link.rel, 'noopener noreferrer')
+  f.fill('sample', 'Quercus × alvordiana')
+  assert.equal(f.field('source').value, '')
+  assert.equal(f.field('sources').querySelector('a'), null)
+  assert.match(f.field('sources').textContent!, /Supply a pronunciation source/)
+  f.play('raw')
+  f.play('candidate')
+  f.assess()
+  assert.equal(f.field('save').disabled, true)
+})
+
 test('interrupted, stale and mixed-voice trials cannot count as a pair', t => {
   const f = setup(t)
   f.field('raw').click()

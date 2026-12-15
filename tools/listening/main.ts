@@ -91,21 +91,28 @@ function play(side: Side) {
   controller.play({ text: side === 'a' ? sample().spelling : proposal.value.trim() }, slow())
 }
 
+const publishers = new Map([
+  ['plants.ces.ncsu.edu', 'NC State'], ['plants.sdsu.edu', 'SDSU'], ['dam.assets.ohio.gov', 'Ohio DNR · PDF']
+])
+
 function loadSample() {
-  const { common, spelling, convention, sources, guide } = sample()
+  const { common, spelling, convention, sources, guide, comparison } = sample()
   byId('common').textContent = common
   byId('spelling').textContent = spelling
   proposal.value = edits[picker.selectedIndex]!
-  byId('guide').textContent = [convention.replaceAll('-', ' '), guide && 'Draft hint · ' + guide,
-    !picker.selectedIndex && 'NC State · es-SHOLT-zee-ah kal-ih-FOR-nik-ah'].filter(Boolean).join('  /  ')
-  source.value = sources[0] ?? ''
-  byId('sources').replaceChildren(...sources.filter(safeReference).map(url => {
-    const link = element('a', new URL(url).hostname.includes('ncsu.edu') ? 'NC State ↗' : 'SDSU ↗')
+  byId('guide').textContent = [convention.replaceAll('-', ' '), guide && 'Draft hint · ' + guide, comparison]
+    .filter(Boolean).join('  /  ')
+  const links = sources.filter(safeReference)
+  source.value = links[0] ?? ''
+  byId('sources').replaceChildren(...links.map(url => {
+    const host = new URL(url).hostname
+    const link = element('a', (publishers.get(host) ?? host) + ' ↗')
     link.href = url
     link.target = '_blank'
     link.rel = 'noopener noreferrer'
     return link
   }))
+  if (!links.length) byId('sources').append(element('p', 'Supply a pronunciation source below.'))
   resetPair()
 }
 
