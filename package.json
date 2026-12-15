@@ -15,6 +15,7 @@
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-include=\"scripts/**/*.ts\" tests/*.test.ts",
     "build": "node scripts/build.ts",
     "listen": "node scripts/listen.ts",
+    "prepare:firefox": "npm run package && node scripts/prepare-firefox.ts",
     "lint:firefox": "web-ext lint --source-dir dist/firefox --artifacts-dir dist/web-ext --warnings-as-errors",
     "test:browser": "npm run build && node --test tests/browser.ts",
     "package": "npm run typecheck && npm run build && npm run lint:firefox && node scripts/package.ts"

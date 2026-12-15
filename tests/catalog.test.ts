@@ -4,10 +4,12 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { unzipSync } from 'fflate'
 import { JSDOM } from 'jsdom'
 import { draft } from '../fixtures/catalog.ts'
 import { poppyHeading } from '../fixtures/dom.ts'
 import { compile, loadCatalog } from '../scripts/catalog.ts'
+import { firefoxSource } from '../scripts/firefox-source.ts'
 import { resolve } from '../src/core/resolve.ts'
 
 test('every entry in the working catalog validates before release', () => {
@@ -136,6 +138,19 @@ test('eligible clips provide recording credits and never ship with a userscript'
   assert.match(result.credits, /Test fixture.*CC0-1.0/)
   assert.doesNotMatch(JSON.stringify(result.speechOnly), /test.wav|Test fixture/)
   assert.equal(resolve(result.speechOnly, candidate, false).text, reviewed.speakAs)
+})
+
+test('the Firefox source archive can reproduce a verified clip and removes it on rollback', async () => {
+  const original = sample(clip)
+  const files = unzipSync(await firefoxSource(original))
+  const input = JSON.parse(Buffer.from(files['catalog/entries/00000000.json']!).toString())
+  const rebuilt = compile([input], path => Buffer.from(files['catalog/' + path]!))
+  assert.deepEqual(rebuilt, original)
+  const reverted = compile([record])
+  const rollback = unzipSync(await firefoxSource(reverted))
+  assert.equal(rollback['catalog/' + clip.file], undefined)
+  assert.equal(reverted.credits, 'No recordings included.')
+  assert.equal(resolve(reverted.catalog, candidate, false).text, reviewed.speakAs)
 })
 
 test('unsafe, unlicensed, missing or mismatched files fail closed', () => {

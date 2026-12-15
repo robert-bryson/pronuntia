@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_call:
+    outputs:
+      release_digest:
+        description: SHA-256 of the verified release checksum file
+        value: ${{ jobs.verify.outputs.release_digest }}
 permissions:
   contents: read
 
@@ -11,6 +15,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      release_digest: ${{ steps.release_files.outputs.digest }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -25,5 +31,12 @@ jobs:
       - run: npm run test:coverage
       - run: npx --no-install playwright install --with-deps chromium firefox
       - run: npm run test:browser
-      - run: npm run package
-      - run: cd dist/release && sha256sum -c SHA256SUMS
+      - run: npm run listen
+      - run: npm run prepare:firefox
+      - run: sha256sum -c SHA256SUMS
+        working-directory: dist/signing
+      - id: release_files
+        working-directory: dist/release
+        run: |
+          sha256sum -c SHA256SUMS
+          echo "digest=$(sha256sum SHA256SUMS | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"

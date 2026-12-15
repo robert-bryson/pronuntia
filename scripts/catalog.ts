@@ -9,7 +9,7 @@ import { indexRecords, taxonKey, type Reading, type TaxonRecord } from '../src/c
 import { verify, type AuthoredClip } from './media.ts'
 
 type Authored = Omit<TaxonRecord, 'variants'> & {
-  variants: (Reading & { state: 'draft' | 'reviewed'; clip?: AuthoredClip })[]
+  variants: (Reading & { state: 'draft' | 'reviewed'; clip?: AuthoredClip; notes?: string })[]
 }
 const ajv = new Ajv2020({ strict: true, strictRequired: false, allErrors: true })
 formats(ajv, ['date'])
@@ -20,6 +20,7 @@ export function compile(entries: unknown[], read?: (file: string) => Buffer) {
   const audio = new Map<string, Buffer>()
   const credits: string[] = []
   const records: TaxonRecord[] = []
+  const reviewedEntries: Authored[] = []
   const keys = new Set<string>()
   const ids = new Set<string>()
   for (const [i, entry] of entries.entries()) {
@@ -34,6 +35,7 @@ export function compile(entries: unknown[], read?: (file: string) => Buffer) {
     const tokens = new Set(practiceTokens(name))
     const primaries = new Map<string, number>()
     const variants: Reading[] = []
+    const approved: Authored['variants'] = []
     for (const v of entry.variants) {
       if (ids.has(v.id)) throw new Error('Duplicate reading ' + v.id)
       ids.add(v.id)
@@ -57,18 +59,24 @@ export function compile(entries: unknown[], read?: (file: string) => Buffer) {
         credits.push([name, id, clip.file, clip.creator, clip.attribution, clip.license, clip.source, clip.edits].join(' · '))
       }
       variants.push(variant)
+      // Rebuild sources need the review fields and original audio metadata.
+      const { notes: _notes, ...source } = v
+      approved.push(source)
     }
     for (const [locale, count] of primaries) {
       if (count !== 1) throw new Error('Expected one primary reading for ' + key + ' ' + locale)
     }
-    if (variants.length) records.push({ taxonId, name, rank, allowNameOnly, variants })
+    if (variants.length) {
+      records.push({ taxonId, name, rank, allowNameOnly, variants })
+      reviewedEntries.push({ ...entry, variants: approved })
+    }
   }
   const catalog = indexRecords(records)
   const speechOnly = structuredClone(catalog)
   for (const record of Object.values(speechOnly.byId)) {
     for (const variant of record.variants) delete variant.clip
   }
-  return { catalog, speechOnly, audio, credits: credits.join('\n') || 'No recordings included.' }
+  return { catalog, speechOnly, audio, reviewedEntries, credits: credits.join('\n') || 'No recordings included.' }
 }
 
 function readCatalogFile(path: string, maxBytes = Infinity) {
