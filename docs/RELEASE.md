@@ -11,6 +11,10 @@ This desktop preview reads scientific names on iNaturalist with a local English 
 
 The Firefox ID and the two permitted iNaturalist sites are unchanged. Read `PRIVACY.md` in the release folder or at the project root.
 
+### Test scope
+
+Live checks covered California poppy, a public observation, and Explore in Chrome and Firefox on macOS. The Firefox XPI test used a separate ID to protect an existing installation. The userscript ran in Tampermonkey. Playwright exited at launch in the local sandbox. Offline operation on a disconnected device, touch input, and pronunciation review on two systems remain open. See [TESTED.md](TESTED.md) before distribution.
+
 ## Check the files
 
 Keep the previous release in a separate folder. On macOS, run `shasum -a 256 -c SHA256SUMS` in the folder that contains all release files. If a check fails, stop the installation.
@@ -24,6 +28,8 @@ Disable any previous copy first.
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Select **Load Temporary Add-on…**.
 3. Select `pronuntia-0.4.0-firefox.xpi`. For a source build, select `dist/firefox/manifest.json`.
+
+To update a temporary copy that uses this project’s manifest, rebuild the project and select **Reload** on its debugging card. For an XPI, remove the old temporary copy first.
 
 This XPI is unsigned. Firefox removes the [temporary extension](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) at restart. To remove it sooner, select **Remove** on the debugging page.
 

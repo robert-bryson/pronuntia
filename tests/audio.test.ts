@@ -154,6 +154,7 @@ test('speech callbacks only release the current utterance and surface browser fa
   controller.play({ text: 'Salvia' })
   assert.equal(cancellations, 1)
   output[0]!.onend!(new Event('end') as SpeechSynthesisEvent)
+  assert.equal(speech.lastVoice, output[1]!.voice)
   controller.stop()
   assert.equal(cancellations, 2)
   controller.play({ text: 'Acer' })

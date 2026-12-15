@@ -4,6 +4,8 @@ Pronuntia adds a speaker beside scientific names on iNaturalist. Use it on a tax
 
 You need a desktop browser and a local English voice. You can use Pronuntia without an account or an API key. Enable only one copy at a time.
 
+**0.4.0 is a local preview.** We tested Firefox, Chrome, and the Firefox userscript on macOS. See the [test log](docs/TESTED.md) for the exact builds, limits, and pending checks.
+
 ## Get the files
 
 If you have the release files, go to the instructions for your browser.
@@ -28,6 +30,8 @@ To try the build without installing it, open the [listening demo](fixtures/demo.
 5. Select the speaker beside *Eschscholzia californica*.
 
 To remove the extension, select **Remove** on the debugging page. Firefox also removes [temporary extensions](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) when you restart it. This preview has no signed installer.
+
+If you already loaded the unpacked extension from this project, rebuild it and select **Reload** on its debugging card. Then reload your iNaturalist tabs. If you loaded an XPI, remove the old temporary copy and load the new file.
 
 ## Load the Chrome or Edge extension
 
@@ -108,6 +112,7 @@ npm run package
 - `npm test` runs the same Node tests without the coverage report. The [test log](docs/TESTED.md) explains the coverage limits.
 - `npm run test:browser` builds the project and tests local pages. You can also open the [500-card test](fixtures/performance.html) after a build.
 - `npm run package` checks types, builds the files, runs `web-ext lint`, and verifies both archives. The release files and SHA-256 checksums are in `dist/release/`.
+- `npm run prepare:firefox` includes the package step. It also makes a [Firefox source archive](docs/FIREFOX-BUILD.md) and verifies that it reproduces the unsigned extension. The separate files in `dist/signing/` stay local.
 
 After a rebuild, reload the extension or replace the userscript. Then reload the iNaturalist page. The preview has no automatic updates.
 

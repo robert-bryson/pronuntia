@@ -1,5 +1,43 @@
 # Pronuntia test log
 
+## 0.4.0 local preview
+
+December 14, 2026. The test computer ran macOS 27.2.1 on Apple silicon. Tests used Node.js 24.22.3 and npm 11.21.3. The preview has no approved guide, recorded voice, or signed installer.
+
+### Live iNaturalist checks
+
+Each run started on [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica). Each also covered a public observation and [Explore](https://www.inaturalist.org/observations). Only one copy was active at a time.
+
+| Browser and installation | Voice and speed | Explore speakers before and after scrolling | First Escape |
+| --- | --- | ---: | ---: |
+| Firefox 162.0, temporary 0.4.0 XPI with test ID | Samantha, then Daniel at Slow. Reload kept the change. Reset restored Automatic and Normal. | 23 → 45 | 5/5 |
+| Chrome 159.0.8154.59, unpacked 0.4.0 ZIP | Samantha, then Daniel at Slow. Reload kept the change. Reset restored Automatic and Normal. | 24 → 48 | 5/5 |
+| Firefox 162.0, Tampermonkey 5.5.0, 0.4.0 userscript | Samantha at Normal and Slow. The panel showed **For this page only**. Reload restored Normal. | 23 → 47 | 5/5 |
+
+- Each build showed one speaker for the species heading. Higher ranks had separate controls. The live grid contained different names across runs. Counts describe the controls observed.
+- Pressing Enter opened the panel and focused **Replay**. One Escape closed it and restored focus to the speaker in all 15 trials. Shift-click started slow playback. The original links, Back, and Forward worked.
+- The extension previews reached **Finished**. Chrome also exposed the voice controls and restored focus at 200% zoom. We restored the original zoom.
+- The Firefox profile had an enabled temporary copy with the release ID. We paused that copy. The 0.4.0 and 0.1.2 test XPIs used a separate common Gecko ID. Every other manifest field and every other extracted file matched its package. The release ID still needs a clean-profile test.
+- After removing 0.4.0, we loaded 0.1.2 temporarily. The poppy page showed one species speaker, playback finished, and the first Escape restored focus. This checked manual rollback.
+- We removed the test XPIs, userscript, and unpacked Chrome extension. After removal and reload, the poppy page had zero speakers. We then restored the original Firefox copy and checked its speaker.
+
+The tests used desktop automation, visible playback status, and accessibility controls. They do not establish pronunciation accuracy. Samantha used US English and Daniel used British English. The speech rates were 0.90 and 0.62.
+
+### Local checks
+
+| Check | Result |
+| --- | --- |
+| Validation and Node tests | Passed. All 149 tests passed. The compiler found zero reviewed records. Synthetic records exercised hints, variants, sources, recording failure, and rollback. |
+| Package and source rebuild | Passed. TypeScript passed. Firefox lint reported zero errors, warnings, or notices. The unsigned source rebuild matched the XPI. Release and signing checksums passed. |
+| Listening tool | Both poppy samples completed with Samantha at Normal and Daniel at Slow on one Mac. No human verdict was recorded. Tests cover all ten names, interrupted trials, and local export. |
+| In-app desktop browser, userscript fixture | At 320 × 568 pixels the panel kept its header and Close control visible during preview. Escape returned focus to the speaker. The next opening showed the full heading and focused Replay. |
+| 500-card fixture | Passed. After 100 replacements, 500 speakers remained. The test found zero detached controls and zero later full scans. The 95th percentile was 0.20 ms per update. |
+| Playwright 1.65.2 | Blocked. Chromium and Firefox exited with `SIGABRT` before opening a page in the macOS sandbox. None of the three tests ran its assertions. They remain enabled in CI. |
+
+### Open checks
+
+Repeat Playwright on a host that can launch both browsers. Test the unchanged Firefox release ID in a clean profile. Verify live playback with the device disconnected, inspect requests, and check touch input and a physical keyboard. Test installed recordings only after approval. The [listening review](#listening-review) still needs human results from two systems. Edge, mobile, signed installation, and automatic updates have no test result.
+
 ## 0.1.2 desktop preview
 
 December 14, 2026. The test computer ran macOS 27.2.1 on Apple silicon. The command-line tests used Node.js 24.22.3.
@@ -24,10 +62,11 @@ Run `npm run test:coverage` to repeat the Node tests with coverage. Both runs us
 | --- | ---: | ---: | ---: | ---: |
 | `ad8fb9a` | 99 | 96.83% | 94.23% | 92.59% |
 | 0.1.2 | 128 | 100.00% | 97.24% | 100.00% |
+| 0.4.0 | 149 | 100.00% | 97.56% | 100.00% |
 
-Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. The new tests also import the browser audio adapter. For the original eight modules alone, branch coverage rose from 94.23% to 97.14%.
+Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. The set of measured files differs by version.
 
-Node does not attribute the bundled UI, observer, and startup code to their original files. The report also excludes separate build commands. These percentages apply only to the measured modules.
+Node does not attribute the bundled UI, observer, and startup code to their original files. The report also excludes the listening tool UI and separate build commands. These percentages apply only to the measured modules.
 
 ### Performance method
 

@@ -1,12 +1,21 @@
 # Pronuntia implementation roadmap
 
-**Start with California poppy.** Compare the current pronunciation of *Eschscholzia californica* with the proposed reading on two systems. Use the result to decide which guidance to ship in 0.2.
+**0.4.0 is a local preview.** The version identifies the new voice settings. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
 
-Version 0.1.2 already has a [catalog compiler](../scripts/catalog.ts), [reading selection](../src/core/resolve.ts), [practice panel](../src/ui/panel.ts), and [audio fallback](../src/audio/controller.ts). The only catalog entry is a draft. No reviewed guide or recording ships today.
+### Progress on December 14, 2026
+
+| Work | Status | Next check |
+| --- | --- | --- |
+| A. Desktop verification | Chrome, Firefox, and Tampermonkey passed the [live checks](TESTED.md#live-inaturalist-checks). The two Firefox test copies used a separate Gecko ID. | Run Playwright outside the current sandbox. Test the release ID in a clean profile. Check offline playback and network traffic. |
+| B. Reviewed readings | The [listening tool](../CONTRIBUTING.md#compare-two-pronunciations) covers all ten names. Tests exercise reviewed variants in all three builds. | Compare California poppy with a reference on two systems. Keep each proposal out of releases until a reviewer approves it. |
+| C. Recordings | A synthetic WAV exercises validation, packaging, playback fallback, and rollback. | Obtain permission and review the first real clip. Check the installed extensions on the live site. |
+| D. Voice and speed | Implemented and tested. Extensions save local choices. The userscript keeps them for one page. | Retest on a second operating system. |
+| Firefox signing | [Local preparation](../CONTRIBUTING.md#prepare-firefox-signing-files-locally) produces verified source and unsigned archives. | Get approval before external submission. |
+| E. Distribution | The release workflow checks the new build against the verified checksum list. Test results and open checks are documented. | Finish the release checks before creating a remote, pushing a tag, or publishing. |
 
 ## Release order
 
-These are proposed releases. Estimates cover engineering and routine testing by one developer. They exclude source research, recording sessions, reviewer time, signing delays, and device-specific fixes.
+These are the original targets and estimates for one developer. The estimates exclude source research, recording sessions, reviewer time, signing delays, and device-specific fixes.
 
 | Target | User outcome | Dependency | Effort |
 | --- | --- | --- | ---: |
@@ -16,9 +25,7 @@ These are proposed releases. Estimates cover engineering and routine testing by 
 | 0.4 | Choose a local voice and playback preferences | Voice comparison results | 6–10 h |
 | 1.0 | Install a tested release and recover from a bad update | Verified builds and a decision to publish | 5–9 h |
 
-**The shortest route to a public release is 0.1.x → 0.2 → 1.0.** Allow 12–22 engineering hours for that route, or 21–38 hours with recordings and settings. Firefox signing is separate. If a feature slips, give it the next available version when ready.
-
-Start A1 and B1 independently. Keep the first changes small. Record installed browser results in one change, add the listening page in another, and submit each reading separately.
+Use the next available version for each approved feature. Keep each reading in a separate change. A new guide does not require a recording.
 
 ## 0.1.x — Verify the current build
 
@@ -32,16 +39,16 @@ Start A1 and B1 independently. Keep the first changes small. Record installed br
 
 ### B1. Make pronunciation comparisons repeatable
 
-Create a local listening page for maintainers. Start with the [poppy draft](../catalog/entries/48225-eschscholzia-californica.json) and the [ten-name test set](TESTED.md#listening-review). Reuse the [speech adapter](../src/audio/speech.ts). Keep the page and draft data out of all release files.
+Run `npm run listen` and open `local/listening.html`. Start with the [poppy draft](../catalog/entries/48225-eschscholzia-californica.json) and the [ten-name test set](TESTED.md#listening-review). The page uses the [speech adapter](../src/audio/speech.ts). The tool and draft data stay outside all release files.
 
-1. Provide separate controls for the scientific spelling and proposed `speakAs` text.
-2. Show the actual voice and rate for each trial. Use the same voice and rate for each pair.
+1. Play the scientific spelling and proposed `speakAs` text separately.
+2. Check the displayed voice and rate for each trial. Use the same voice and rate for each pair.
 3. Compare stress, syllables, and word boundaries against a cited source. Repeat on a second system with a different local voice.
 4. Record one row per trial. Use the verdicts **accept**, **revise**, or **uncertain**.
 
 | Name and convention | Source | Browser, OS, voice, rate | Raw spelling | Proposed speech | Verdict and reason |
 | --- | --- | --- | --- | --- | --- |
-| *Eschscholzia californica*, botanical English | [NC State](https://plants.ces.ncsu.edu/plants/eschscholzia-californica/) and [SDSU](https://plants.sdsu.edu/sdpls/plants/Eschscholzia_californica/) to verify | Pending | Pending | Pending | Pending |
+| *Eschscholzia californica*, botanical English | [NC State](https://plants.ces.ncsu.edu/plants/eschscholzia-californica/) and [SDSU](https://plants.sdsu.edu/sdpls/plants/Eschscholzia_californica/) | In-app desktop browser, macOS, Samantha at 0.90 and Daniel at 0.62 | Both completed | Both completed | Human review pending |
 
 **Acceptance.** A reviewer can repeat the comparison without editing the shipping catalog. A playback event alone cannot approve a reading. If a respelling improves one voice and harms the other, revise it or ship only a verified written hint.
 
@@ -87,9 +94,9 @@ A **reading** determines the words and stress guide. A **voice** determines how 
 | Voice | Automatic | Prefer a local US English voice, then another local English voice. Allow an explicit local choice. |
 | Speed | Normal | Use the existing normal or slow rates. Keep **Slower** available for a single repeat. |
 
-- [ ] **D1. Add a voice selector and Preview.** Filter voices by English language and the browser's [local service flag](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService). Refresh the list when voices change and before playback. Preview a fixed sample only on request.
-- [ ] **D2. Apply preferences at playback.** Wire the selected voice into [speech](../src/audio/speech.ts) and the source preference into [request selection](../src/main.ts). Keep the [resolver](../src/core/resolve.ts) independent of the browser. If a saved voice disappears, show the change and use Automatic. If no local voice exists, keep the hint and **Retry**.
-- [ ] **D3. Save preferences locally.** Start with in-memory settings. For persistent extension settings, add the [storage permission](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage) and use [extension-local storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/local). Store a schema version, voice identifier, playback mode, and speed. Provide **Reset**. Keep userscript settings in memory for the current page and preserve `@grant none`.
+- [x] **D1. Add a voice selector and Preview.** Filter voices by English language and the browser's [local service flag](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService). Refresh the list when voices change and before playback. Preview a fixed sample only on request.
+- [x] **D2. Apply preferences at playback.** Wire the selected voice into [speech](../src/audio/speech.ts) and the source preference into [request selection](../src/main.ts). Keep the [resolver](../src/core/resolve.ts) independent of the browser. If a saved voice disappears, show the change and use Automatic. If no local voice exists, keep the hint and **Retry**.
+- [x] **D3. Save preferences locally.** Start with in-memory settings. For persistent extension settings, add the [storage permission](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage) and use [extension-local storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/local). Store a schema version, voice identifier, playback mode, and speed. Provide **Reset**. Keep userscript settings in memory for the current page and preserve `@grant none`.
 
 Keep browser storage access in `src/platform/`. Load settings when the page starts. If a click comes first, play with defaults immediately. Apply late settings to the next request. Never store browsing history, taxon names, or observation details.
 
@@ -110,7 +117,7 @@ This work can start after A2. It is independent of catalog size. For personal us
 
 ## 1.0 — Publish a tested desktop release
 
-- [ ] **E1. Set the support matrix.** List browser, version, OS, installation method, and test date. Separate temporary Firefox loading from signed installation. Report untested combinations explicitly.
+- [x] **E1. Set the support matrix.** List browser, version, OS, installation method, and test date. Separate temporary Firefox loading from signed installation. Report untested combinations explicitly.
 - [ ] **E2. Test a release candidate.** Repeat A1–A3 with the final files. Repeat the ten-name listening review. Check touch, 320 px width, 200% zoom, and keyboard operation. Run the [500-card test](../fixtures/performance.html). Expect one speaker per eligible label, zero detached controls, zero later full scans, and a 95th percentile below the 16 ms target.
 - [ ] **E3. Verify distribution.** Compare two clean unsigned builds. Inspect archive contents, credits, privacy text, and SHA-256 checksums. Test the [rollback procedure](../CONTRIBUTING.md#restore-a-previous-build). If signed files are included, update [packaging](../scripts/package.ts) and the [release workflow](../.github/workflows/release.yml) to publish the exact files tested.
 - [ ] **E4. Publish only after approval.** Keep issue drafts and releases local until the owner chooses a GitHub remote. Review tag permissions first. The existing workflow publishes on a matching version tag. Enable the [pronunciation issue form](../.github/ISSUE_TEMPLATE/pronunciation.yml) when the repository is ready for contributions.

@@ -43,6 +43,8 @@ The compiler checks URL syntax offline. Use a domain name with at least two part
 
 The [listening tool](tools/listening/main.ts) keeps trials in memory. It cannot approve a reading or change the catalog. Keep exports outside Git. The [NC State guide](https://plants.ces.ncsu.edu/plants/eschscholzia-californica/) and the draft differ in their endings. Compare both before proposing an edit.
 
+Seven names have suggested links. For the heron, fungus, and hybrid, supply a pronunciation source. Verify that **Reference used** matches the source you checked. To replace a proposal, edit the text in the listening tool. Do not put unreviewed speech text in a release.
+
 ## Review a reading
 
 1. Check each source, destination, spelling, and rank.
@@ -92,7 +94,16 @@ Include the browser, operating system, voice, network status, and minimum steps 
 6. Update the [release notes](docs/RELEASE.md) and test log.
 7. Verify all files with `shasum -a 256 -c SHA256SUMS` in `dist/release/`.
 
-On GitHub, pull request checks have read access. A tag that matches the package version with a leading `v` starts the release workflow. Restrict who can push release tags. Only the publication job has write access. The workflow does not sign extensions or submit them to a store.
+Keep the repository local until the owner approves publication. On GitHub, restrict who can push release tags. A tag that matches the package version with a leading `v` starts the release workflow. Pull request checks have read access. Only the publication job has write access. It rebuilds the files and compares the checksum list, file names, and file digests with the verified build. It publishes only `dist/release/`. The workflow does not sign extensions or submit them to a store.
+
+### Prepare Firefox signing files locally
+
+1. Run `npm run prepare:firefox` from a clean checkout. It runs the package checks first.
+2. Open `dist/signing/`. The source ZIP includes the lockfile, [build instructions](docs/FIREFOX-BUILD.md), and required build inputs. It excludes listening trials, drafts, and editorial notes. Check the review metadata before you share this archive.
+3. Run `shasum -a 256 -c SHA256SUMS` there. The unsigned XPI must match the XPI in `dist/release/`. The preparation command also rebuilds the source in a temporary folder with the installed dependencies. It compares each file with the XPI.
+4. For an independent check, extract the source ZIP into an empty folder. Follow its `README.md` with a fresh dependency installation.
+
+Stop here for local use. A permanent installation needs a signed build. Before any submission, get approval and read Mozilla’s [source requirements](https://extensionworkshop.com/documentation/publish/source-code-submission/) and [distribution options](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/). Keep signed files separate. Calculate a new checksum and test restart, upgrade, removal, and recovery before distribution.
 
 ## Restore a previous build
 

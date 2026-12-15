@@ -51,8 +51,16 @@ async function exercise(page: Page, load: (url: string) => Promise<void>, persis
   assert.equal(page.url(), poppy)
   const replay = panel.getByRole('button', { name: 'Replay' })
   assert.equal(await replay.evaluate(b => b.matches(':focus')), true)
-  await panel.getByRole('button', { name: 'Slower' }).click()
-  await panel.getByRole('button', { name: 'californica', exact: true }).click()
+  // Disconnect only this test context after the taxon page has loaded.
+  // CI machines may have no voices. Check local controls, not audible output.
+  await page.context().setOffline(true)
+  try {
+    await panel.getByRole('button', { name: 'Slower' }).click()
+    await panel.getByRole('button', { name: 'californica', exact: true }).click()
+    await panel.getByText(/^californica · Synthesized/).waitFor()
+  } finally {
+    await page.context().setOffline(false)
+  }
   await page.keyboard.press('Escape')
   assert.equal(await speaker.evaluate(b => b.matches(':focus')), true)
   assert.equal(await speaker.getAttribute('aria-expanded'), 'false')
