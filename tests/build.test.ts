@@ -1,9 +1,10 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
+import { installSpeech } from '../fixtures/speech.ts'
 import { artifacts } from '../scripts/artifacts.ts'
 import { compile } from '../scripts/catalog.ts'
-import { draft } from '../fixtures/catalog.ts'
+import { draft, guides, primary, secondary } from '../fixtures/catalog.ts'
 import { poppyHeading } from '../fixtures/dom.ts'
 import pkg from '../package.json' with { type: 'json' }
 
@@ -62,39 +63,18 @@ function poppy(t: TestContext) {
 }
 
 function localVoices(w: JSDOM['window']) {
-  const played: SpeechSynthesisUtterance[] = []
-  const voices = ['en-US', 'en-GB'].map((lang, i) => ({ lang, localService: true, voiceURI: i ? 'gb' : 'us' }))
-  Object.assign(w, {
-    speechSynthesis: Object.assign(new w.EventTarget(), {
-      getVoices: () => voices,
-      speak(item: SpeechSynthesisUtterance) { played.push(item) },
-      cancel() {}
-    }),
-    SpeechSynthesisUtterance: class {
-      text: string
-      constructor(text: string) { this.text = text }
-    }
-  })
-  return { played, voices }
+  return installSpeech(w, [
+    { lang: 'en-US', localService: true, voiceURI: 'us' },
+    { lang: 'en-GB', localService: true, voiceURI: 'gb' }
+  ])
 }
 
-// Only the second choice overrides word practice. Neither reading goes into the real catalog.
-const primary = {
-  id: 'hint-only', locale: 'en-US', convention: 'test', state: 'reviewed', primary: true,
-  reviewedBy: 'Test reviewer', reviewedOn: '2026-12-01', references: ['https://example.org/one'],
-  hint: 'written hint only'
-}
-const secondary = {
-  ...primary, id: 'guided', primary: false, references: ['https://example.org/two'],
-  hint: 'alternative hint', speakAs: 'test full name',
-  words: [{ word: 'californica', hint: 'word hint', speakAs: 'test word' }]
-}
-const guided = await artifacts(compile([{ ...draft, variants: [...draft.variants, secondary, primary] }]))
+const guided = await artifacts(compile([guides]))
 
 for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.js']) {
   test(key + ' keeps speech, hint, practice and source in step across reviewed alternatives', t => {
     const w = poppy(t)
-    const { played } = localVoices(w)
+    const { plays } = localVoices(w)
     w.eval(guided.get(key)!.toString())
     w.document.querySelector('button')!.click()
     const panel = w.document.querySelector('[role=region]')!.shadowRoot!
@@ -104,20 +84,20 @@ for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.
     const practice = () => [...panel.querySelectorAll('button')].find(b => b.textContent === 'californica')!.click()
     assert.equal(reading.options.length, 2)
     assert.equal(reading.value, primary.id)
-    assert.equal(played.at(-1)?.text, draft.name)
+    assert.equal(plays.at(-1)?.text, draft.name)
     assert.equal(hint.textContent, primary.hint)
     assert.equal(source(), primary.references[0])
     assert.match(panel.querySelector('[role=status]')!.textContent, /^Synthesized estimate/)
     practice()
-    assert.equal(played.at(-1)?.text, 'californica')
+    assert.equal(plays.at(-1)?.text, 'californica')
     assert.equal(hint.hidden, true)
     reading.value = secondary.id
     reading.dispatchEvent(new w.Event('change'))
-    assert.equal(played.at(-1)?.text, secondary.speakAs)
+    assert.equal(plays.at(-1)?.text, secondary.speakAs)
     assert.equal(hint.textContent, secondary.hint)
     assert.equal(source(), secondary.references[0])
     practice()
-    assert.equal(played.at(-1)?.text, 'test word')
+    assert.equal(plays.at(-1)?.text, 'test word')
     assert.equal(hint.textContent, 'word hint')
     assert.equal(source(), secondary.references[0])
   })
@@ -143,33 +123,34 @@ for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.
     const loading = new Promise<void>(resolve => { release = resolve })
     const calls: string[] = []
     const local = {
-      async get(name: string) {
-        calls.push(name)
+      async get(keys: string[]) {
+        calls.push(...keys)
         await loading
-        return { [name]: { version: 1, voice: 'gb', playback: 'speech', speed: 'slow' } }
+        return { pronuntiaPreferences: { version: 1, voice: 'gb', playback: 'speech', speed: 'slow' } }
       },
       async set() { calls.push('changed') }
     }
-    const { played, voices } = localVoices(w)
+    const { plays, voices } = localVoices(w)
     Object.assign(w, { [key.includes('firefox') ? 'browser' : 'chrome']: { storage: { local } } })
     w.eval(read(key))
     const speaker = w.document.querySelector('button')!
     speaker.click()
-    assert.equal(played[0]!.voice, voices[0])
-    assert.equal(played[0]!.rate, 0.9)
+    assert.equal(plays[0]!.voice, voices[0])
+    assert.equal(plays[0]!.rate, 0.9)
     release()
     await new Promise<void>(resolve => setImmediate(resolve))
-    assert.equal(played.length, 1)
+    assert.equal(plays.length, 1)
     const extension = !key.endsWith('.user.js')
     speaker.click()
-    assert.equal(played[1]!.voice, voices[extension ? 1 : 0])
-    assert.equal(played[1]!.rate, extension ? 0.62 : 0.9)
+    assert.equal(plays[1]!.voice, voices[extension ? 1 : 0])
+    assert.equal(plays[1]!.rate, extension ? 0.62 : 0.9)
     const panel = w.document.querySelector('[role=region]')!.shadowRoot!
     const speed = panel.querySelector<HTMLSelectElement>('[aria-label="Default speed"]')!
     speed.value = 'normal'
     speed.dispatchEvent(new w.Event('change'))
     await Promise.resolve()
-    assert.deepEqual(calls, extension ? ['pronuntiaPreferences'] : [], 'page events must never write extension settings')
+    const keys = ['pronuntiaPreferences', 'pronuntia.v1.voice', 'pronuntia.v1.playback', 'pronuntia.v1.speed']
+    assert.deepEqual(calls, extension ? keys : [], 'page events must never write extension settings')
     assert.equal(speed.value, extension ? 'slow' : 'normal')
   })
 }

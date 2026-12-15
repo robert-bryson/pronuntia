@@ -52,7 +52,7 @@ export function extract(el: Element, page: URL): Extraction {
       return { kind: 'skip', reason: 'unexpected or hidden content' }
     }
     if (child.matches('.rank')) {
-      const token = normalize(child.textContent ?? '').toLowerCase()
+      const token = normalize(child.textContent).toLowerCase()
       const marker = markers.get(token) ?? ranks.find(r => r === token)
       if (marker) found.add(marker)
     }
@@ -60,7 +60,7 @@ export function extract(el: Element, page: URL): Extraction {
 
   const clone = el.cloneNode(true) as Element
   for (const part of clone.querySelectorAll('.rank')) part.replaceWith(' ')
-  const words = normalize(clone.textContent ?? '').split(' ')
+  const words = normalize(clone.textContent).split(' ')
   if (words.length === 4) {
     const marker = markers.get(words[2]!)
     if (marker) {

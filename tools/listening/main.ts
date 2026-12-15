@@ -1,9 +1,13 @@
 import { Controller, speechRate } from '../../src/audio/controller.ts'
 import { speechPort, voiceId, voiceLabel } from '../../src/audio/speech.ts'
 import { safeReference } from '../../src/core/reference.ts'
+import { speechText } from '../../src/core/resolve.ts'
 import { element } from '../../src/ui/controls.ts'
 import { renderVoices } from '../../src/ui/voices.ts'
-import { samples } from './samples.ts'
+import type { listeningSamples } from './samples.ts'
+
+declare const __SAMPLES__: ReturnType<typeof listeningSamples>
+const samples = __SAMPLES__
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const picker = byId<HTMLSelectElement>('sample')
@@ -23,13 +27,14 @@ const candidate = byId<HTMLButtonElement>('candidate')
 
 type Side = 'a' | 'b'
 type Pair = { voice: string; id: string; rate: number; a?: string; b?: string }
+type TrialRequest = Readonly<{ side: Side; text: string; rate: number }>
 const trials: ReturnType<typeof trial>[] = []
 const edits = samples.map(s => s.proposed)
 let pair: Pair | undefined
-let active: Side | undefined
+let active: TrialRequest | undefined
 let preferred = ''
+let selectedId: string | undefined
 const sample = () => samples[picker.selectedIndex]!
-const slow = () => rate.value === 'slow'
 
 function ready() {
   byId('a').toggleAttribute('data-done', !!pair?.a)
@@ -51,17 +56,18 @@ const speech = speechPort(window, () => {
 
 const controller = new Controller(speech, null, state => {
   const current = speech.lastVoice
-  const side = active
-  if (state.completed && current && side) {
+  const request = active
+  if (state.completed && current && request) {
     const id = voiceId(current)
-    const rate = speechRate(slow())
-    if (!pair || pair.id !== id || pair.rate !== rate) {
-      pair = { id, voice: voiceLabel(current), rate }
+    if (pair && (pair.id !== id || pair.rate !== request.rate)) {
+      clearAssessment()
     }
-    pair[side] = side === 'a' ? sample().spelling : proposal.value.trim()
+    pair ??= { id, voice: voiceLabel(current), rate: request.rate }
+    pair[request.side] = request.text
   }
-  const detail = current && state.completed ? ' · ' + voiceLabel(current) + ' · ' + speechRate(slow()) + '×' : ''
-  progress.textContent = (side ? side.toUpperCase() + ' · ' : '') + state.message.replace('Choose Retry.', 'Press Play again.') + detail
+  const detail = pair && state.completed ? ' · ' + pair.voice + ' · ' + pair.rate + '×' : ''
+  const instruction = state.retry === 'ready' ? ' Press Play again.' : ''
+  progress.textContent = (request ? request.side.toUpperCase() + ' · ' : '') + state.message + instruction + detail
   if (state.retry !== 'none' || state.completed) active = undefined
   ready()
 })
@@ -69,26 +75,36 @@ const controller = new Controller(speech, null, state => {
 function renderVoice() {
   const list = speech.voices()
   renderVoices(voice, list, preferred)
-  if (list.missing && list.automatic) {
+  const id = list.selected && voiceId(list.selected)
+  if (list.missing) {
     preferred = ''
     resetPair('The selected voice is unavailable. Repeat both samples with Automatic.')
+  } else if (selectedId && selectedId !== id) {
+    resetPair('The voice changed. Repeat both samples.')
   }
+  selectedId = id
+}
+
+function clearAssessment() {
+  pair = undefined
+  effect.value = verdict.value = notes.value = ''
 }
 
 function resetPair(message = 'Choose a sample to begin.') {
   controller.stop()
   active = undefined
-  pair = undefined
+  clearAssessment()
   progress.textContent = message
-  effect.value = verdict.value = notes.value = ''
   ready()
 }
 
 function play(side: Side) {
   renderVoice()
-  active = side
+  const text = side === 'a' ? sample().spelling : speechText(proposal.value)
+  const slow = rate.value === 'slow'
+  active = { side, text, rate: speechRate(slow) }
   if (pair) delete pair[side]
-  controller.play({ text: side === 'a' ? sample().spelling : proposal.value.trim() }, slow())
+  controller.play({ text }, slow)
 }
 
 const publishers = new Map([
@@ -100,7 +116,7 @@ function loadSample() {
   byId('common').textContent = common
   byId('spelling').textContent = spelling
   proposal.value = edits[picker.selectedIndex]!
-  byId('guide').textContent = [convention.replaceAll('-', ' '), guide && 'Draft hint · ' + guide, comparison]
+  byId('guide').textContent = [convention.replaceAll('-', ' '), guide && 'Hint · ' + guide, comparison]
     .filter(Boolean).join('  /  ')
   const links = sources.filter(safeReference)
   source.value = links[0] ?? ''
@@ -119,7 +135,7 @@ function loadSample() {
 function trial(finished: Pair) {
   return {
     date: new Date().toISOString(), name: sample().name, convention: sample().convention,
-    system: system.value.trim(), voice: finished.voice, rate: finished.rate, source: source.value,
+    system: system.value.trim(), voice: finished.voice, voiceId: finished.id, rate: finished.rate, source: source.value,
     spelling: finished.a, proposal: finished.b, effect: effect.value, verdict: verdict.value, reason: notes.value.trim()
   }
 }
@@ -127,22 +143,29 @@ function trial(finished: Pair) {
 function updateResults() {
   download.disabled = trials.length === 0
   byId('count').textContent = trials.length + (trials.length === 1 ? ' trial' : ' trials')
-  const groups = new Map<string, Map<string, string>>()
+  const groups = new Map<string, { label: string; results: Map<string, string> }>()
   for (const row of trials) {
-    const key = row.system + ' · ' + row.voice
-    if (!groups.has(key)) groups.set(key, new Map())
-    groups.get(key)!.set(row.name, row.effect)
+    const key = JSON.stringify([row.system, row.voiceId])
+    const group = groups.get(key) ?? {
+      label: [row.system, row.voice, row.voiceId].join(' · '), results: new Map<string, string>()
+    }
+    group.results.set(row.name, row.effect)
+    groups.set(key, group)
   }
-  byId('summary').replaceChildren(...Array.from(groups, ([key, results]) => {
-    const counts = ['Improved', 'Same', 'Worse', 'Unclear'].map(label =>
-      label + ' ' + [...results.values()].filter(result => result === label).length)
-    return element('span', key + ' · Latest per name · ' + counts.join(' · ') + ' ')
+  byId('summary').replaceChildren(...Array.from(groups.values(), ({ label, results }) => {
+    const counts = ['Improved', 'Same', 'Worse', 'Unclear'].map(outcome =>
+      outcome + ' ' + [...results.values()].filter(result => result === outcome).length)
+    return element('span', label + ' · Latest per name · ' + counts.join(' · ') + ' ')
   }))
 }
 
 for (const { name } of samples) picker.append(element('option', name))
 picker.onchange = loadSample
-voice.onchange = () => { preferred = voice.value; resetPair() }
+voice.onchange = () => {
+  preferred = voice.value
+  resetPair()
+  renderVoice()
+}
 rate.onchange = () => resetPair()
 proposal.oninput = () => {
   edits[picker.selectedIndex] = proposal.value

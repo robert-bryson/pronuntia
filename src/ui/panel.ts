@@ -51,7 +51,6 @@ export function createPanel(actions: Actions) {
     for (const child of words.children) {
       child.toggleAttribute('data-current', child.textContent === item.label && item !== plan)
     }
-    settings.render()
     actions.play(item, slow)
   }
 
@@ -135,7 +134,8 @@ export function createPanel(actions: Actions) {
       const clip = state.source === 'recording' ? plan.reading?.clip : undefined
       const source = clip ? 'Recording' : last.guided ? 'Synthesized · reviewed guide (estimate)' : 'Synthesized estimate'
       const target = last === plan ? '' : last.label + ' · '
-      status.textContent = target + source + ' · ' + state.message
+      const instruction = state.retry === 'ready' ? ' Choose Retry.' : ''
+      status.textContent = target + source + ' · ' + state.message + instruction
       const currentHint = last === preview ? plan.hint : last.hint
       hint.textContent = currentHint ?? ''
       hint.hidden = !currentHint

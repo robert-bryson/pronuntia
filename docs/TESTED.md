@@ -1,5 +1,22 @@
 # Pronuntia test log
 
+## 0.4.1 local preview
+
+December 14, 2026. The review used macOS on Apple silicon, Node.js 24.22.3, and npm 11.21.3. No browser extension was installed for this review. The [live site checks](#live-inaturalist-checks) below apply to 0.4.0.
+
+| Check | Result |
+| --- | --- |
+| Validation and Node tests | All 172 tests passed. The real catalog has zero reviewed readings and zero recordings. Tests cover early edits, simultaneous tab changes, failed storage, Reset, cached pages, and Retry. |
+| Package and source rebuild | TypeScript passed. Firefox lint reported zero errors, warnings, or notices. The rebuilt Firefox files matched the unsigned XPI. The eight release checksums and two signing checksums passed. |
+| Catalog changes in an isolated copy | Removing the optional speech text previously broke TypeScript and three tests. TypeScript and all listening tests now pass. The complete suite also passed with two synthetic reviewed records. |
+| In-app desktop browser, synthetic California poppy | The hint-only choice used the scientific spelling. Switching readings changed the request, practice word, hint, and source. Escape returned focus to the speaker. The fixture used simulated voices. |
+| In-app desktop browser, extension content script | The fixture supplied a 0.4.0 record and simulated local storage. Changing speed wrote only the speed key. Replay kept the selected voice and used 0.62. Reset restored Automatic and Normal. |
+| Listening tool | Both California poppy samples reached **Finished** with Samantha at 0.90. No verdict was entered. Completion does not establish accuracy. |
+| 500-card fixture | Two runs without selector polling each reported 500 speakers, zero detached controls, zero full scans, and 0.20 ms at the 95th percentile. Polling with selectors added 16 scans. The test now waits by element ID. |
+| Playwright 1.65.2 | Blocked. Chromium and Firefox exited with `SIGABRT` in the macOS sandbox. None of the four tests reached a page. The in-app browser checks used local fixtures. |
+
+Repeat Playwright and the installed browser checks before distribution. Check voice selection after an upgrade from 0.4.0. Use the [release checklist](#checks-before-a-public-release).
+
 ## 0.4.0 local preview
 
 December 14, 2026. The test computer ran macOS 27.2.1 on Apple silicon. Tests used Node.js 24.22.3 and npm 11.21.3. The preview has no approved guide, recorded voice, or signed installer.
@@ -54,25 +71,28 @@ December 14, 2026. The test computer ran macOS 27.2.1 on Apple silicon. The comm
 | Playwright 1.65.2 | Blocked. Chromium and Firefox exited with `SIGABRT` at launch in the macOS sandbox. A repeat run with the matching Firefox 159 binary produced the same result. None of the three tests reached a page. They remain enabled in CI. |
 | Installed extensions and userscript manager | Pending for this build. No live iNaturalist installation or pronunciation quality test was part of this run. |
 
-### Coverage
+## Coverage
 
-Run `npm run test:coverage` to repeat the Node tests with coverage. Both runs used the same Node version and source filters.
+Run `npm run test:coverage` to repeat the Node tests with coverage. The 0.4.0 and 0.4.1 runs used the same Node version and source filters.
 
 | Revision | Tests passed | Lines | Branches | Functions |
 | --- | ---: | ---: | ---: | ---: |
 | `ad8fb9a` | 99 | 96.83% | 94.23% | 92.59% |
 | 0.1.2 | 128 | 100.00% | 97.24% | 100.00% |
 | 0.4.0 | 149 | 100.00% | 97.56% | 100.00% |
+| 0.4.1 | 172 | 100.00% | 100.00% | 100.00% |
 
 Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. The set of measured files differs by version.
 
 Node does not attribute the bundled UI, observer, and startup code to their original files. The report also excludes the listening tool UI and separate build commands. These percentages apply only to the measured modules.
 
-### Performance method
+## Performance method
 
 Run `npm run build`. Open `fixtures/performance.html` from the project folder. The test checks the document, root element, and body for new `querySelectorAll` scans. It changes a body class before it times 100 card replacements.
 
-The target is a 95th percentile below 16 ms. The timer covers the add-on frame callback. It excludes the wait for the frame, observer work before the frame, and subsequent painting. The test checks detached controls in the page structure. It does not measure heap retention.
+The test fails at a 95th percentile of 16 ms or more. The timer covers the add-on frame callback. It excludes the wait for the frame, observer work before the frame, and subsequent painting. The test checks detached controls in the page structure. It does not measure heap retention.
+
+Let the test finish before you query the page. Repeated selector queries can change the scan count. The Node tests simulate frame times of 15 ms and 16 ms to check the limit. Only the browser runs measure performance.
 
 ## Earlier results
 

@@ -3,6 +3,19 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import cases from '../fixtures/dom-cases.json' with { type: 'json' }
 import { extract } from '../src/inat/extract.ts'
+import { poppyHeading } from '../fixtures/dom.ts'
+
+test('native visibility checks include opacity and CSS visibility', t => {
+  const page = new URL(poppyHeading.path, 'https://www.inaturalist.org')
+  const { window } = new JSDOM(poppyHeading.html, { url: page.href })
+  t.after(() => window.close())
+  const label = window.document.querySelector('.sciname')!
+  label.checkVisibility = options => {
+    assert.deepEqual(options, { visibilityProperty: true, opacityProperty: true })
+    return false
+  }
+  assert.equal(extract(label, page).kind, 'skip')
+})
 
 for (const sample of cases) {
   test(sample.case, () => {

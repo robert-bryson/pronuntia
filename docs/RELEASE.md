@@ -1,19 +1,19 @@
-# Pronuntia 0.4.0
+# Pronuntia 0.4.1
 
 This desktop preview reads scientific names on iNaturalist with a local English voice. Pronunciations are estimates. The catalog has no approved readings or recordings.
 
 ## Changes
 
-- Open **Voice and speed** in a speaker panel. Choose a local English voice and the default speed.
-- Select **Preview voice** for a fixed sample. Use **Reset** to restore Automatic and Normal.
-- The extensions use the storage permission to save these choices on the device. The userscript keeps them on the current page.
-- Maintainers can compare ten names in the separate listening tool. Experimental readings and trial results stay out of distributed builds.
+- The extensions read your 0.4.0 settings. Changing the speed during startup or in another tab keeps your voice choice.
+- **Retry** shows a warning if the selected voice is unavailable. It keeps the word and speed from the failed request.
+- The userscript restores your settings when the browser restores a cached page. A reload still clears them.
+- The listening tool clears the assessment when the voice changes. The export includes the voice identifier and the exact speech text. Experimental readings and trial results stay outside the release.
 
 The Firefox ID and the two permitted iNaturalist sites are unchanged. Read `PRIVACY.md` in the release folder or at the project root.
 
 ### Test scope
 
-Live checks covered California poppy, a public observation, and Explore in Chrome and Firefox on macOS. The Firefox XPI test used a separate ID to protect an existing installation. The userscript ran in Tampermonkey. Playwright exited at launch in the local sandbox. Offline operation on a disconnected device, touch input, and pronunciation review on two systems remain open. See [TESTED.md](TESTED.md) before distribution.
+The live iNaturalist checks used 0.4.0. Version 0.4.1 needs a new installation test. Playwright could not start Chromium or Firefox in the local sandbox. See [TESTED.md](TESTED.md) for the local results and open checks.
 
 ## Check the files
 
@@ -27,7 +27,7 @@ Disable any previous copy first.
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Select **Load Temporary Add-on…**.
-3. Select `pronuntia-0.4.0-firefox.xpi`. For a source build, select `dist/firefox/manifest.json`.
+3. Select `pronuntia-0.4.1-firefox.xpi`. For a source build, select `dist/firefox/manifest.json`.
 
 To update a temporary copy that uses this project’s manifest, rebuild the project and select **Reload** on its debugging card. For an XPI, remove the old temporary copy first.
 
@@ -35,7 +35,7 @@ This XPI is unsigned. Firefox removes the [temporary extension](https://extensio
 
 ### Chrome or Edge
 
-1. Extract `pronuntia-0.4.0-chromium.zip` to a permanent folder.
+1. Extract `pronuntia-0.4.1-chromium.zip` to a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions`.
 3. Enable **Developer mode**.
 4. Select **Load unpacked**.

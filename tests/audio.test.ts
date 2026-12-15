@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Controller, type State, type Callbacks } from '../src/audio/controller.ts'
+import { Controller, type State, type Callbacks, type SpeechPort } from '../src/audio/controller.ts'
 import { mediaPort } from '../src/audio/media.ts'
 import { speechPort, voiceId, voiceLabel } from '../src/audio/speech.ts'
 
@@ -28,7 +28,7 @@ function fixture() {
   const media: typeof speech = []
   let cancelled = 0
   let paused = 0
-  let availability: 'ready' | 'waiting' | 'missing' = 'ready'
+  let availability: ReturnType<SpeechPort['availability']> = 'ready'
   const controller = new Controller({
     availability: () => availability,
     start(text, rate, events) { speech.push({ text, rate, events }) },
@@ -55,6 +55,8 @@ test('only the newest request owns callbacks, cancellation and timeout', t => {
   assert.equal(f.cancelled, 0)
   f.controller.play({ text: 'Quercus agrifolia' }, true)
   assert.equal(f.speech[0]?.rate, 0.62)
+  f.speech[0]!.events.started()
+  assert.equal(f.states.at(-1)?.message, 'Playing slowly')
   f.controller.play({ text: 'Salvia apiana' })
   assert.equal(f.cancelled, 1)
   assert.equal(f.speech[1]?.rate, 0.9)
@@ -114,6 +116,48 @@ test('a late voice enables retry without unsolicited playback', () => {
   assert.match(f.states.at(-1)!.message, /local English/)
   f.setVoices('ready')
   assert.equal(f.states.at(-1)?.retry, 'ready')
+  assert.equal(f.speech.length, 0)
+})
+
+test('a synchronous speech failure permits a second attempt and cancels the timer', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const states: State[] = []
+  const controller = new Controller({
+    availability: () => 'ready',
+    start() { throw Error('utterance construction failed') },
+    stop() {}
+  }, null, state => states.push(state))
+  controller.play({ text: 'Pinus' })
+  assert.equal(states.at(-1)?.retry, 'ready')
+  assert.equal(states.at(-1)?.message, 'Speech failed.')
+  t.mock.timers.tick(8000)
+  assert.equal(states.length, 2)
+})
+
+test('no local voice at the first click still allows manual retry', () => {
+  const f = fixture()
+  f.setVoices('missing')
+  f.controller.play({ text: 'Pinus' })
+  assert.equal(f.states.at(-1)?.retry, 'ready')
+  assert.match(f.states.at(-1)!.message, /local English/)
+  f.setVoices('ready')
+  assert.equal(f.speech.length, 0)
+  f.controller.play({ text: 'Pinus' })
+  assert.equal(f.speech.length, 1)
+  f.controller.stop()
+})
+
+test('loss of speech support while waiting cannot leave Retry disabled', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const f = fixture()
+  f.setVoices('waiting')
+  f.controller.play({ text: 'Pinus' })
+  f.setVoices('waiting')
+  assert.equal(f.states.length, 1)
+  f.setVoices('unsupported')
+  t.mock.timers.tick(8000)
+  assert.equal(f.states.at(-1)?.retry, 'ready')
+  assert.match(f.states.at(-1)!.message, /unavailable/)
   assert.equal(f.speech.length, 0)
 })
 

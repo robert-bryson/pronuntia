@@ -34,14 +34,18 @@ The compiler checks URL syntax offline. Use a domain name with at least two part
 1. Run `npm run listen` in the project folder.
 2. Open `local/listening.html` in a desktop browser. The page works offline after the build.
 3. Select a name, local English voice, and speed. Start with California poppy.
-4. Play the scientific spelling and the experimental proposal. You can edit the proposal. Repeat both samples after an edit.
+4. If **Proposed speech** is empty, enter a proposal. Play the spelling and the proposal. The tool reads × as “cross”.
 5. Check stress, syllables, and word boundaries against a source. Enter its public HTTPS address. The suggested links are research leads.
 6. Enter the browser and OS. Choose the outcome and verdict. Explain the decision.
-7. Select **Add trial**. The summary uses the latest result per name for each system and voice.
-8. Select **Export JSON** before you close the page. The export includes every saved row.
+7. Select **Add trial**. The summary uses the latest result per name for each system and voice identifier.
+8. Select **Export JSON** before you close the page. The file contains every saved row and the exact text sent to the voice.
 9. Repeat on a second system with a different local voice. Compare the two exports. If a respelling causes a new error, revise it or retain only a verified hint.
 
-The [listening tool](tools/listening/main.ts) keeps trials in memory. It cannot approve a reading or change the catalog. Keep exports outside Git. The [NC State guide](https://plants.ces.ncsu.edu/plants/eschscholzia-californica/) and the draft differ in their endings. Compare both before proposing an edit.
+If you change the proposal, speed, or voice, play both samples again. Enter a new outcome, verdict, and reason. This also applies if **Automatic** changes voices.
+
+The [listening tool](tools/listening/main.ts) keeps results in memory after export. Reload or close the page to clear them. The tool cannot approve a reading or change the catalog. Keep exports outside Git.
+
+The [NC State guide](https://plants.ces.ncsu.edu/plants/eschscholzia-californica/) and the draft differ in their endings. Compare both before proposing an edit.
 
 Seven names have suggested links. For the heron, fungus, and hybrid, supply a pronunciation source. Verify that **Reference used** matches the source you checked. To replace a proposal, edit the text in the listening tool. Do not put unreviewed speech text in a release.
 
@@ -82,7 +86,14 @@ Include the browser, operating system, voice, network status, and minimum steps 
 - For a markup change, compare the [SplitTaxon source](https://github.com/inaturalist/inaturalist/blob/main/app/webpack/shared/components/split_taxon.jsx) with a small synthetic example.
 - Add a failing case to `fixtures/dom-cases.json` before you change the adapter. Keep results in page order, including duplicates. Each tuple contains the name, rank, taxon ID, and conflict flag.
 - For a lookup change, add a case to `fixtures/resolution-cases.json`.
+- Use synthetic guides in `fixtures/catalog.ts` to test approval, variants, and draft exclusion. Keep the tests independent of the current draft text.
 - Run the [test and package commands](README.md#test-and-package). Inspect the changes and generated credits.
+
+### Test a settings change
+
+Start with saved 0.4.0 settings. Change one setting before loading finishes. Confirm that the other values survive a reload. Open two tabs. Change the speed in one tab and the voice in the other. Reload to check both values. Select **Reset** and reload again.
+
+Version 0.4.1 reads the 0.4.0 object for settings that have no separate key. Each edit writes only the changed fields. Reset replaces all three fields and clears the old choices. If you return to 0.4.0, check your settings. That version cannot read the separate keys.
 
 ## Prepare a release
 

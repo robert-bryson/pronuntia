@@ -21,7 +21,13 @@ Both extensions contain the same local script. The Firefox manifest declares no 
 
 The extensions use the `storage` permission for [local preferences](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/local). They save the settings format version, selected voice identifier, playback mode, and default speed. They do not store taxon names, page URLs, or playback history. **Reset** replaces your choices with the defaults. Pronuntia does not sync settings.
 
-The userscript keeps these settings in memory for the current page. Reloading the page resets them. The separate listening tool keeps trials in memory until you export them or close the page. Export writes a local JSON file.
+The userscript keeps these settings in memory for the current page. The browser can restore that page and its settings when you go Back. Reloading the page resets them.
+
+## Local listening trials
+
+The separate listening tool keeps the results in memory until you reload or close the page. **Export JSON** copies all saved trials to a local file. You can export the same trials again.
+
+The file includes the system description, voice name and identifier, speed, speech text, reference URL, verdict, and notes. Check the file before you share it. Delete the file when you no longer need it.
 
 ## Speech
 

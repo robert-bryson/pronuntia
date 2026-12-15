@@ -27,6 +27,7 @@ button:disabled{cursor:default;opacity:.55}a{color:#185d41;text-underline-offset
 #spelling{font:italic 24px/1.3 Georgia,serif;overflow-wrap:anywhere}
 #progress{flex:1;min-width:160px}#sources{display:flex;gap:12px;flex-wrap:wrap}
 #results{padding-left:20px;margin:0;font-size:14px;overflow-wrap:anywhere}#results:empty{display:none}
+#summary span{display:block;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 @media(max-width:650px){body{padding:20px 12px 48px}.fields,.pairs{grid-template-columns:1fr}section{padding:16px}.actions button{flex:1}}
 </style>
@@ -49,7 +50,7 @@ button:disabled{cursor:default;opacity:.55}a{color:#185d41;text-underline-offset
   <p id="guide"></p>
   <div class="pairs">
    <div class="pair" id="a"><small>A · Scientific spelling</small><div id="spelling"></div><button id="raw" class="primary">Play spelling</button></div>
-   <div class="pair" id="b"><label><small>B · Proposed speech</small><textarea id="proposal" maxlength="300" rows="2" spellcheck="false"></textarea></label><button id="candidate" class="primary">Play proposal</button></div>
+   <div class="pair" id="b"><label><small>B · Proposed speech</small><textarea id="proposal" placeholder="Enter text for the voice to read." maxlength="300" rows="2" spellcheck="false"></textarea></label><button id="candidate" class="primary">Play proposal</button></div>
   </div>
   <div class="line"><p role="status" id="progress">Build the listening page with npm run listen.</p><button id="stop" disabled>Stop</button></div>
  </section>

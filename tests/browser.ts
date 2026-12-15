@@ -4,9 +4,15 @@ import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { chromium, firefox, type BrowserContext, type Page } from 'playwright'
 import { hiddenRank, oakHeading, poppyHeading } from '../fixtures/dom.ts'
+import { draft, guides, primary, secondary } from '../fixtures/catalog.ts'
+import { artifacts, userscriptFile } from '../scripts/artifacts.ts'
+import { compile, loadCatalog } from '../scripts/catalog.ts'
 
 const extension = resolve('dist/chromium')
-const userscript = resolve('dist/pronuntia.user.js')
+const userscript = resolve('dist', userscriptFile)
+const releasedReading = loadCatalog().reviewedEntries
+  .find(entry => entry.taxonId === 48225 && entry.name === 'Eschscholzia californica' && entry.rank === 'species')
+  ?.variants.find(v => v.locale === 'en-US' && v.primary)
 const poppy = 'https://www.inaturalist.org' + poppyHeading.path
 const observation = 'https://inaturalist.org' + oakHeading.path
 const destination = 'https://inaturalist.org/taxa/48627'
@@ -46,8 +52,15 @@ async function exercise(page: Page, load: (url: string) => Promise<void>, persis
   const panel = page.getByRole('region', { name: 'Pronunciation' })
   await panel.waitFor()
   assert.equal(await panel.getByRole('heading').innerText(), 'Eschscholzia californica')
-  // The real catalog can acquire a reviewed guide or recording for this name.
-  assert.match(await panel.getByRole('status').innerText(), /^(Recording|Synthesized estimate|Synthesized · reviewed guide \(estimate\)) · /)
+  const status = await panel.getByRole('status').innerText()
+  const speech = releasedReading?.speakAs ? 'Synthesized · reviewed guide (estimate)' : 'Synthesized estimate'
+  // A packaged clip can fail and fall back to speech.
+  const sources = persistent && releasedReading?.clip ? ['Recording', speech] : [speech]
+  assert.ok(sources.some(source => status.startsWith(source + ' · ')), status)
+  assert.equal(await panel.locator('.hint').textContent(), releasedReading?.hint ?? '')
+  const links = panel.getByRole('link', { name: /^Guide / })
+  assert.deepEqual(await links.evaluateAll(items => items.map(item => item.getAttribute('href'))),
+    releasedReading?.references ?? [])
   assert.equal(page.url(), poppy)
   const replay = panel.getByRole('button', { name: 'Replay' })
   assert.equal(await replay.evaluate(b => b.matches(':focus')), true)
@@ -72,8 +85,9 @@ async function exercise(page: Page, load: (url: string) => Promise<void>, persis
   const speed = panel.getByRole('combobox', { name: 'Default speed' })
   const stored = panel.getByText(persistent ? 'Saved on this device.' : 'For this page only.', { exact: true })
   await stored.waitFor()
-  // A native key gesture exercises the same trust check as a real edit.
-  await speed.press('ArrowDown')
+  // Select Slow via native type-ahead. ArrowDown opens the menu on macOS.
+  await speed.press('s')
+  await speed.press('Tab')
   await stored.waitFor()
   assert.equal(await speed.inputValue(), 'slow')
   await panel.getByRole('button', { name: 'Preview voice' }).click()
@@ -139,6 +153,54 @@ test('Firefox executes generated userscript twice at narrow width without reques
   assert.deepEqual(errors, [])
 })
 
+test('a synthetic guide changes speech, word practice and source together', async t => {
+  const files = await artifacts(compile([guides]))
+  const browser = await chromium.launch({ channel: 'chromium' })
+  t.after(() => browser.close())
+  const { page, errors } = await fixture(await browser.newContext())
+  await page.goto(poppy)
+  // Record the request even on CI hosts without an installed voice.
+  await page.evaluate(() => {
+    const speech = Object.assign(new EventTarget(), {
+      getVoices: () => [{ localService: true, lang: 'en-US', voiceURI: 'fixture' }],
+      speak(item: SpeechSynthesisUtterance) { document.body.dataset.spoken = item.text },
+      cancel() {}
+    })
+    class Utterance {
+      text: string
+      constructor(text: string) { this.text = text }
+    }
+    Object.defineProperties(window, {
+      speechSynthesis: { value: speech },
+      SpeechSynthesisUtterance: { value: Utterance }
+    })
+  })
+  await page.addScriptTag({ content: files.get(userscriptFile)!.toString() })
+  await page.getByRole('button', { name: 'Pronounce ' + draft.name }).click()
+  const panel = page.getByRole('region', { name: 'Pronunciation' })
+  const reading = panel.getByRole('combobox', { name: 'Reading' })
+  const hint = panel.locator('.hint')
+  const source = panel.getByRole('link', { name: 'Guide 1' })
+  const word = panel.getByRole('button', { name: 'californica', exact: true })
+  const spoken = () => page.locator('body').getAttribute('data-spoken')
+  assert.equal(await reading.inputValue(), primary.id)
+  assert.equal(await spoken(), draft.name)
+  assert.equal(await hint.innerText(), primary.hint)
+  assert.equal(await source.getAttribute('href'), primary.references[0])
+  await word.click()
+  assert.equal(await spoken(), 'californica')
+  assert.ok(await hint.isHidden())
+  await reading.selectOption(secondary.id)
+  assert.equal(await spoken(), secondary.speakAs)
+  assert.equal(await hint.innerText(), secondary.hint)
+  assert.match(await panel.getByRole('status').innerText(), /^Synthesized · reviewed guide/)
+  await word.click()
+  assert.equal(await spoken(), 'test word')
+  assert.equal(await hint.innerText(), 'word hint')
+  assert.equal(await source.getAttribute('href'), secondary.references[0])
+  assert.deepEqual(errors, [])
+})
+
 test('500-card userscript performance fixture', async t => {
   const browser = await chromium.launch({ channel: 'chromium' })
   t.after(() => browser.close())
@@ -158,8 +220,10 @@ test('500-card userscript performance fixture', async t => {
     return route.abort()
   })
   await page.goto(origin + '/fixtures/performance.html')
-  const result = page.locator('#result[data-pass]')
-  await result.waitFor()
+  // Selector queries and animation frame polling can affect the counters.
+  await page.waitForFunction(() => document.getElementById('result')?.hasAttribute('data-pass'),
+    undefined, { polling: 100 })
+  const result = page.locator('#result')
   t.diagnostic(await result.innerText())
   assert.equal(await result.getAttribute('data-pass'), 'yes')
   assert.deepEqual(errors, [])

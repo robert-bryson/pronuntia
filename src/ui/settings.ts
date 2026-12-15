@@ -19,7 +19,7 @@ export function createSettings({ store, voices, recordings }: Settings, preview:
   function save(event: Event, changes: Partial<Preferences>) {
     // The host page can dispatch synthetic events into the open shadow root.
     if (store.persistent && !event.isTrusted) return render()
-    store.save({ ...store.value, ...changes })
+    store.save(changes)
   }
 
   function field(title: string, options: Record<string, string> = {}) {

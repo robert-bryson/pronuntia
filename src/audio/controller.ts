@@ -19,6 +19,11 @@ export const speechRate = (slow: boolean) => slow ? 0.62 : 0.9
 
 const speechTimeout = 7000
 const recordingTimeout = 4500
+const unavailable = {
+  waiting: 'Waiting for voices',
+  missing: 'Install a local English voice to play this name.',
+  unsupported: 'Speech is unavailable in this browser.'
+}
 
 export class Controller {
   private serial = 0
@@ -48,13 +53,11 @@ export class Controller {
   voicesChanged() {
     if (!this.waiting) return
     const voices = this.speech.availability()
-    if (voices !== 'waiting') clearTimeout(this.timer)
-    if (voices === 'missing') {
-      this.report({ source: 'speech', message: 'Install a local English voice to play this name.', retry: 'ready' })
-    } else if (voices === 'ready') {
-      this.waiting = false
-      this.report({ source: 'speech', message: 'Voice ready. Choose Retry.', retry: 'ready' })
-    }
+    if (voices === 'waiting') return
+    clearTimeout(this.timer)
+    this.waiting = voices === 'missing'
+    const message = voices === 'ready' ? 'Voice ready.' : unavailable[voices]
+    this.report({ source: 'speech', message, retry: 'ready' })
   }
 
   play(item: { text: string; file?: string }, slow = false) {
@@ -73,11 +76,7 @@ export class Controller {
             if (this.serial === id && this.waiting) status('No voices loaded. Check your local English voices.', 'ready')
           }, speechTimeout)
         }
-        return status({
-          waiting: 'Waiting for voices',
-          missing: 'Install a local English voice to play this name.',
-          unsupported: 'Speech is unavailable in this browser.'
-        }[availability], availability === 'waiting' ? 'waiting' : 'ready')
+        return status(unavailable[availability], availability === 'waiting' ? 'waiting' : 'ready')
       }
     }
     const port = clip ?? this.speech
@@ -99,9 +98,9 @@ export class Controller {
         this.stop()
         if (clip && reason !== 'blocked') return this.play({ text: item.text }, slow)
         status({
-          blocked: 'Playback was blocked. Choose Retry.',
-          timeout: 'Speech did not start. Choose Retry.',
-          error: 'Speech failed. Choose Retry.'
+          blocked: 'Playback was blocked.',
+          timeout: 'Speech did not start.',
+          error: 'Speech failed.'
         }[reason], 'ready')
       }
     }

@@ -2,9 +2,18 @@ import { voiceId, voiceLabel, type VoiceList } from '../audio/speech.ts'
 import { element } from './controls.ts'
 
 export function renderVoices(select: HTMLSelectElement, voices: VoiceList, preferred: string) {
-  const automatic = voices.automatic ? 'Automatic · ' + voiceLabel(voices.automatic) : 'Automatic'
+  const counts = new Map<string, number>()
+  for (const voice of voices.local) {
+    const name = voiceLabel(voice)
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  function optionLabel(voice: SpeechSynthesisVoice) {
+    const name = voiceLabel(voice)
+    return counts.get(name)! > 1 && voice.voiceURI ? name + ' · ' + voice.voiceURI : name
+  }
+  const automatic = voices.automatic ? 'Automatic · ' + optionLabel(voices.automatic) : 'Automatic'
   const options: [string, string][] = [['', automatic]]
-  for (const voice of voices.local) options.push([voiceId(voice), voiceLabel(voice)])
+  for (const voice of voices.local) options.push([voiceId(voice), optionLabel(voice)])
   // Preserve focus and an open native menu when the list has not changed.
   if (select.length !== options.length || options.some(([id, text], i) =>
     select.options[i]?.value !== id || select.options[i]?.textContent !== text)) {

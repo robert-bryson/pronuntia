@@ -63,11 +63,13 @@
         throw Error('Stale or missing control at replacement ' + i)
     }
     tracking = false
-    if (scans || grid.querySelectorAll(selector).length !== 500 || times.length !== 100)
-      throw Error('Unexpected full scans, speaker count or frame count: ' + scans + ', ' + times.length)
+    const speakers = grid.querySelectorAll(selector).length
+    if (scans || speakers !== 500 || times.length !== 100)
+      throw Error('Failed · ' + scans + ' full scans · ' + speakers + ' speakers · ' + times.length + ' frames')
     const p95 = times.sort((a, b) => a - b)[94]
-    result.textContent = 'Passed · 500 speakers · 0 detached controls · 0 full scans · p95 ' +
-      p95.toFixed(2) + ' ms per update (16 ms target)'
+    const timing = 'p95 ' + p95.toFixed(2) + ' ms per update (target below 16 ms)'
+    if (p95 >= 16) throw Error('Failed · ' + timing)
+    result.textContent = 'Passed · 500 speakers · 0 detached controls · 0 full scans · ' + timing
     result.dataset.pass = 'yes'
   }
   benchmark().catch(e => { result.textContent = e.message; result.dataset.pass = 'no' })

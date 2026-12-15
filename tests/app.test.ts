@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
+import { installSpeech } from '../fixtures/speech.ts'
 import { build } from 'esbuild'
 import { duplicateNames, gridCard, noCommonName, oakHeading, poppyHeading } from '../fixtures/dom.ts'
 
@@ -15,21 +17,8 @@ function page(t: TestContext, sample = oakHeading, beforeLoad?: (win: JSDOM['win
   })
   t.after(() => { win.dispatchEvent(new win.Event('pagehide')); win.close() })
   const doc = win.document
-  const plays: SpeechSynthesisUtterance[] = []
-  let cancelled = 0
-  const voices = [{ localService: true, lang: 'en-US' }]
-  const api = Object.assign(new win.EventTarget(), {
-    getVoices: () => voices,
-    speak(u: SpeechSynthesisUtterance) { plays.push(u); u.onstart?.(new win.Event('start') as SpeechSynthesisEvent) },
-    cancel() { cancelled++ }
-  })
-  Object.assign(win, {
-    speechSynthesis: api,
-    SpeechSynthesisUtterance: class {
-      text: string
-      constructor(text: string) { this.text = text }
-    }
-  })
+  const speech = installSpeech(win, [{ localService: true, lang: 'en-US' }], true)
+  const { plays, api, voices } = speech
   beforeLoad?.(win)
   const inject = () => win.eval(bundle)
   inject()
@@ -38,7 +27,7 @@ function page(t: TestContext, sample = oakHeading, beforeLoad?: (win: JSDOM['win
   const panel = () => host().shadowRoot!
   const button = (label: string) => [...panel().querySelectorAll('button')].find(b => b.textContent === label)!
   const frame = () => new Promise<void>(done => win.requestAnimationFrame(() => win.requestAnimationFrame(() => done())))
-  return { win, doc, plays, api, voices, speakers, host, panel, button, frame, inject, get cancelled() { return cancelled } }
+  return { win, doc, plays, api, voices, speakers, host, panel, button, frame, inject, get cancelled() { return speech.cancelled } }
 }
 
 for (const sample of [poppyHeading, oakHeading]) {
@@ -476,9 +465,44 @@ for (const kind of ['selected text', 'selected body child', 'editor caret'] as c
   })
 }
 
+const us = { name: 'Sam', voiceURI: 'us', localService: true, lang: 'en-US' }
+const gb = { name: 'Alex', voiceURI: 'gb', localService: true, lang: 'en-GB' }
+
+test('Retry shows a silent voice fallback and preserves the failed speed', t => {
+  const p = page(t)
+  p.voices.splice(0, 1, us, gb)
+  p.speakers()[0]!.click()
+  const voice = p.panel().querySelector<HTMLSelectElement>('[aria-label="Local English voice"]')!
+  voice.value = 'gb'
+  voice.dispatchEvent(new p.win.Event('change'))
+  p.button('Slower').click()
+  const failed = p.plays.at(-1)!
+  assert.equal(failed.voice, gb)
+  failed.onerror!({ error: 'not-allowed' } as SpeechSynthesisErrorEvent)
+  p.voices.pop()
+  p.button('Retry').click()
+  assert.equal(p.plays.at(-1)?.voice, us)
+  assert.equal(p.plays.at(-1)?.rate, 0.62)
+  assert.equal(voice.value, '')
+  assert.equal(p.panel().querySelector<HTMLElement>('.voice-notice')!.hidden, false)
+})
+
+test('the userscript retains page settings when restored from the back-forward cache', t => {
+  const p = page(t)
+  p.speakers()[0]!.click()
+  const speed = p.panel().querySelector<HTMLSelectElement>('[aria-label="Default speed"]')!
+  speed.value = 'slow'
+  speed.dispatchEvent(new p.win.Event('change'))
+  p.win.dispatchEvent(new p.win.PageTransitionEvent('pagehide', { persisted: true }))
+  assert.equal(p.speakers().length, 0)
+  p.win.dispatchEvent(new p.win.PageTransitionEvent('pageshow', { persisted: true }))
+  assert.equal(p.speakers().length, 1)
+  assert.equal(p.plays.length, 1)
+  p.speakers()[0]!.click()
+  assert.equal(p.plays.at(-1)?.rate, 0.62)
+})
+
 test('settings select a local voice, preview a fixed sample, and reset without automatic speech', t => {
-  const us = { name: 'Sam', voiceURI: 'us', localService: true, lang: 'en-US' }
-  const gb = { name: 'Alex', voiceURI: 'gb', localService: true, lang: 'en-GB' }
   const p = page(t)
   p.voices.splice(0, 1, us, gb, { ...gb, localService: false }, { ...us, lang: 'fi' })
   p.speakers()[0]!.click()
@@ -525,3 +549,29 @@ test('settings select a local voice, preview a fixed sample, and reset without a
   assert.equal(p.plays.at(-1)!.rate, 0.62)
   assert.equal(field('Default speed').value, 'normal')
 })
+
+for (const duration of [15, 16]) {
+  test('the 500-card fixture enforces the frame target at ' + duration + ' ms', async t => {
+    const html = readFileSync('fixtures/performance.html', 'utf8')
+    const { window } = new JSDOM(html, {
+      runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://fixture.invalid/'
+    })
+    t.after(() => { window.dispatchEvent(new window.Event('pagehide')); window.close() })
+    // Exercise the benchmark and the bundled observer with deterministic frame
+    // times. Only a real browser can measure actual rendering performance.
+    const frames: FrameRequestCallback[] = []
+    window.requestAnimationFrame = callback => frames.push(callback)
+    window.Element.prototype.checkVisibility = () => true
+    let clock = 0
+    window.performance.now = () => clock += duration
+    const scripts = [...window.document.scripts].map(script => script.src ? bundle : script.textContent)
+    window.eval(scripts.join('\n;\n'))
+    const result = window.document.getElementById('result')!
+    for (let i = 0; i < 110 && !result.dataset.pass; i++) {
+      await new Promise<void>(resolve => setImmediate(resolve))
+      for (const callback of frames.splice(0)) callback(clock)
+    }
+    assert.equal(result.dataset.pass, duration < 16 ? 'yes' : 'no', result.textContent)
+    assert.match(result.textContent, new RegExp('p95 ' + duration + '\\.00 ms'))
+  })
+}

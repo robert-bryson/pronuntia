@@ -4,7 +4,7 @@ Pronuntia adds a speaker beside scientific names on iNaturalist. Use it on a tax
 
 You need a desktop browser and a local English voice. You can use Pronuntia without an account or an API key. Enable only one copy at a time.
 
-**0.4.0 is a local preview.** We tested Firefox, Chrome, and the Firefox userscript on macOS. See the [test log](docs/TESTED.md) for the exact builds, limits, and pending checks.
+**0.4.1 is a local preview.** It fixes settings, voice selection, and listening trials. The [test log](docs/TESTED.md) lists the local checks for this build and the live site tests for 0.4.0.
 
 ## Get the files
 
@@ -70,9 +70,13 @@ The build writes this file to `dist/`. A release includes a separate copy. See t
 3. Choose **Normal** or **Slow** for the default speed.
 4. Select **Preview voice** to hear “California poppy.” Select **Replay** to hear the scientific name again.
 
-Changes apply to the next request. **Reset** restores the defaults. If a saved voice disappears, the panel shows a warning and uses Automatic. A build with recordings also offers **Speech only** under **Playback**.
+Changes apply to the next request. **Reset** restores Automatic and Normal. A build with recordings also offers **Speech only** under **Playback**.
 
-The extensions save these preferences on the device. The userscript keeps them until the page reloads. A first click during loading uses the defaults.
+If a voice disappears, the panel shows a warning. **Retry** uses Automatic if another local English voice is available. If two voices have the same name and language, use the identifier in the list to tell them apart.
+
+The extensions save each setting on the device. You can play a name while settings load. The first request uses the available settings. A change to the speed keeps your saved voice. If a save fails, your change still works on the current page.
+
+The userscript keeps settings in memory. If you go Back to a cached page, the settings return. Reload the page to clear them.
 
 ### If you hear no sound
 

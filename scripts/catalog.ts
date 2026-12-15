@@ -87,10 +87,16 @@ function readCatalogFile(path: string, maxBytes = Infinity) {
   return readFileSync(path)
 }
 
-export function loadCatalog(root = resolve('catalog')) {
+export function readCatalog(root = resolve('catalog')) {
   const dir = join(root, 'entries')
   const entries = readdirSync(dir).filter(file => file.endsWith('.json')).sort()
-  const records = entries.map(file => JSON.parse(readCatalogFile(join(dir, file)).toString('utf8')))
+  const records: Authored[] = entries.map(file => JSON.parse(readCatalogFile(join(dir, file)).toString('utf8')))
   // compile validates the relative clip path against the schema before reading.
-  return compile(records, file => readCatalogFile(join(root, file), schema.$defs.clip.properties.bytes.maximum))
+  const compiled = compile(records, file => readCatalogFile(join(root, file), schema.$defs.clip.properties.bytes.maximum))
+  return { records, compiled }
+}
+
+// Only the listening page needs access to draft readings.
+export function loadCatalog(root?: string) {
+  return readCatalog(root).compiled
 }
