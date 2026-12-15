@@ -13,7 +13,7 @@ December 14, 2026. The test computer ran macOS 27.2.1 on Apple silicon. The comm
 | In-app desktop browser, synthetic pages | Passed. The generated Firefox content script ran as a page script. Enter opened California poppy and focused Replay. Playback reported Finished. A separate site control received both Escape events and kept focus. Escape on Replay closed the panel and returned focus to the speaker. |
 | In-app desktop browser, grid | Passed. Opening a disclosure added the *Ardea herodias* speaker. Shift-click started slow playback. Closing the disclosure removed the control and panel. |
 | In-app desktop browser, generated userscript | Passed. After 100 card replacements, 500 speakers remained. Removed cards had zero speakers. The counter found zero full scans. The 95th percentile was 0.20 ms per update. |
-| Playwright 1.65.2 | Blocked. Chromium and Firefox exited with `SIGABRT` at launch in the macOS sandbox. None of the three tests reached a page. They remain enabled in CI. |
+| Playwright 1.65.2 | Blocked. Chromium and Firefox exited with `SIGABRT` at launch in the macOS sandbox. A repeat run with the matching Firefox 159 binary produced the same result. None of the three tests reached a page. They remain enabled in CI. |
 | Installed extensions and userscript manager | Pending for this build. No live iNaturalist installation or pronunciation quality test was part of this run. |
 
 ### Coverage
