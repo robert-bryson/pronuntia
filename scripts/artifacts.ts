@@ -13,7 +13,7 @@ const gecko = {
   data_collection_permissions: { required: ['none'] }
 }
 
-async function bundle(catalog: Catalog, includeMedia: boolean) {
+async function bundle(catalog: Catalog, extension: boolean, includeMedia: boolean) {
   const result = await build({
     entryPoints: ['src/main.ts'],
     format: 'iife',
@@ -23,7 +23,10 @@ async function bundle(catalog: Catalog, includeMedia: boolean) {
     minifySyntax: true,
     legalComments: 'none',
     write: false,
-    define: { __HAS_MEDIA__: String(includeMedia), __CATALOG__: JSON.stringify(catalog) }
+    define: {
+      __EXTENSION__: String(extension), __HAS_MEDIA__: String(includeMedia),
+      __CATALOG__: JSON.stringify(catalog)
+    }
   })
   return result.outputFiles[0]!.text
 }
@@ -33,6 +36,7 @@ export async function artifacts(data: ReturnType<typeof compile>) {
   const clips = [...data.audio.keys()].sort()
   const manifest = {
     manifest_version: 3, name, description: pkg.description, version: pkg.version,
+    permissions: ['storage'],
     content_scripts: [{ matches, js: ['content.js'], run_at: 'document_idle', all_frames: false }],
     web_accessible_resources: clips.length ? [{ resources: clips, matches }] : undefined
   }
@@ -42,8 +46,8 @@ export async function artifacts(data: ReturnType<typeof compile>) {
     ...matches.map(match => '@match ' + match),
     '@license MIT', '@grant none', '@noframes', '@run-at document-idle', '==/UserScript=='
   ].map(line => '// ' + line + '\n').join('')
-  const speech = await bundle(data.speechOnly, false)
-  const extension = clips.length ? await bundle(data.catalog, true) : speech
+  const speech = await bundle(data.speechOnly, false, false)
+  const extension = await bundle(data.catalog, true, clips.length > 0)
   const license = readFileSync('LICENSE')
   const privacy = readFileSync('PRIVACY.md')
   const targets = {

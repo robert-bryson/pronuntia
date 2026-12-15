@@ -139,6 +139,7 @@ test('eligible clips provide recording credits and never ship with a userscript'
 })
 
 test('unsafe, unlicensed, missing or mismatched files fail closed', () => {
+  assert.throws(() => compile([{ ...draft, allowNameOnly: true, variants: [{ ...reviewed, clip }] }], wav), /exact taxon ID/)
   for (const patch of [
     { file: 'audio/../test.wav' }, { file: 'https://example.org/test.wav' }, { license: 'unknown' },
     { reviewedBy: '  ' }, { bytes: 1645 }, { durationMs: 110 }, { sha256: '0'.repeat(64) }
@@ -216,11 +217,22 @@ test('recording failure switches to the reviewed estimate and choices keep the c
   retry.click()
   assert.equal(played[2], reviewed.speakAs, 'Retry must run speech during the new user gesture')
   assert.match(status.textContent!, /Finished/)
+  const playback = panel.querySelector<HTMLSelectElement>('[aria-label="Playback"]')!
+  assert.equal(playback.value, 'recording')
+  playback.value = 'speech'
+  playback.dispatchEvent(new win.Event('change'))
+  assert.equal(played.length, 3)
+  const replay = [...panel.querySelectorAll('button')].find(b => b.textContent === 'Replay')!
+  replay.click()
+  assert.equal(played[3], reviewed.speakAs)
+  assert.equal(credit.hidden, true)
+  assert.equal(panel.querySelector('.hint')!.textContent, reviewed.hint)
+  assert.match(status.textContent!, /reviewed guide/)
   const select = panel.querySelector('select')!
   assert.equal(select.options.length, 2)
   select.value = 'alt'
   select.dispatchEvent(new win.Event('change'))
-  assert.equal(played[3], alternate.speakAs)
+  assert.equal(played[4], alternate.speakAs)
   const guide = panel.querySelector('a')!
   assert.equal(guide.href, 'https://example.org/two')
   assert.equal(guide.rel, 'noopener noreferrer')

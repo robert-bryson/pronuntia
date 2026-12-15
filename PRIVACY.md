@@ -13,9 +13,15 @@ The script reads scientific names, rank labels, visibility, and nearby taxon lin
 
 ## Data use
 
-Pronuntia sends no names or observation details to a server. It uses no analytics, persistent storage, background process, remote code, or iNaturalist API requests.
+Pronuntia sends no names or observation details to a server. It uses no analytics, background process, remote code, or iNaturalist API requests.
 
 Both extensions contain the same local script. The Firefox manifest declares no data collection. It sets `browser_specific_settings.gecko.data_collection_permissions.required` to `["none"]`.
+
+## Settings
+
+The extensions use the `storage` permission for [local preferences](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/local). They save the settings format version, selected voice identifier, playback mode, and default speed. They do not store taxon names, page URLs, or playback history. **Reset** replaces your choices with the defaults. Pronuntia does not sync settings.
+
+The userscript keeps these settings in memory for the current page. Reloading the page resets them. The separate listening tool keeps trials in memory until you export them or close the page. Export writes a local JSON file.
 
 ## Speech
 

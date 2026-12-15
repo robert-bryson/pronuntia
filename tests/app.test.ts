@@ -6,7 +6,7 @@ import { duplicateNames, gridCard, noCommonName, oakHeading, poppyHeading } from
 
 const bundle = (await build({
   entryPoints: ['src/main.ts'], bundle: true, write: false, format: 'iife',
-  define: { __CATALOG__: '{"byId":{},"byName":{}}', __HAS_MEDIA__: 'false' }
+  define: { __CATALOG__: '{"byId":{},"byName":{}}', __HAS_MEDIA__: 'false', __EXTENSION__: 'false' }
 })).outputFiles[0]!.text
 
 function page(t: TestContext, sample = oakHeading, beforeLoad?: (win: JSDOM['window']) => void) {
@@ -475,3 +475,53 @@ for (const kind of ['selected text', 'selected body child', 'editor caret'] as c
     assert.equal(original.getRangeAt(1), range)
   })
 }
+
+test('settings select a local voice, preview a fixed sample, and reset without automatic speech', t => {
+  const us = { name: 'Sam', voiceURI: 'us', localService: true, lang: 'en-US' }
+  const gb = { name: 'Alex', voiceURI: 'gb', localService: true, lang: 'en-GB' }
+  const p = page(t)
+  p.voices.splice(0, 1, us, gb, { ...gb, localService: false }, { ...us, lang: 'fi' })
+  p.speakers()[0]!.click()
+  const field = (name: string) => p.panel().querySelector<HTMLSelectElement>('select[aria-label="' + name + '"]')!
+  const change = (name: string, value: string) => {
+    const control = field(name)
+    control.value = value
+    control.dispatchEvent(new p.win.Event('change'))
+  }
+  const voice = field('Local English voice')
+  assert.equal(voice.options.length, 3)
+  assert.match(voice.options[0]!.textContent!, /Automatic · Sam/)
+  assert.equal(field('Playback'), null)
+  change('Local English voice', 'gb')
+  change('Default speed', 'slow')
+  assert.equal(p.plays.length, 1)
+  p.button('Preview voice').click()
+  assert.equal(p.plays.at(-1)!.text, 'California poppy.')
+  assert.equal(p.plays.at(-1)!.voice, gb)
+  assert.equal(p.plays.at(-1)!.rate, 0.62)
+  p.button('agrifolia').click()
+  assert.equal(p.cancelled, 2)
+  assert.equal(p.plays.at(-1)!.voice, gb)
+  assert.equal(p.plays.at(-1)!.rate, 0.62)
+  const details = p.panel().querySelector('details')!
+  details.open = true
+  p.host().scrollTop = 120
+  p.button('Close').click()
+  p.speakers()[0]!.click()
+  assert.equal(details.open, false)
+  assert.equal(p.host().scrollTop, 0)
+  assert.equal(p.plays.at(-1)!.voice, gb)
+  p.voices.splice(1)
+  p.button('Replay').click()
+  assert.equal(p.plays.at(-1)!.voice, us)
+  assert.equal(voice.value, '')
+  assert.equal(p.panel().querySelector<HTMLElement>('.voice-notice')!.hidden, false)
+  p.button('Reset').click()
+  assert.equal(p.panel().querySelector<HTMLElement>('.voice-notice')!.hidden, true)
+  assert.equal(field('Default speed').value, 'normal')
+  p.button('Replay').click()
+  assert.equal(p.plays.at(-1)!.rate, 0.9)
+  p.button('Slower').click()
+  assert.equal(p.plays.at(-1)!.rate, 0.62)
+  assert.equal(field('Default speed').value, 'normal')
+})

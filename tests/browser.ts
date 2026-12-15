@@ -37,7 +37,7 @@ async function fixture(context: BrowserContext) {
   return { page, errors }
 }
 
-async function exercise(page: Page, load: (url: string) => Promise<void>) {
+async function exercise(page: Page, load: (url: string) => Promise<void>, persistent: boolean) {
   await load(poppy)
   const speaker = page.getByRole('button', { name: 'Pronounce Eschscholzia californica' })
   await speaker.waitFor()
@@ -60,6 +60,25 @@ async function exercise(page: Page, load: (url: string) => Promise<void>) {
   await panel.waitFor()
   const bounds = await panel.boundingBox()
   assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize()!.width)
+  await panel.getByText('Voice and speed', { exact: true }).click()
+  const speed = panel.getByRole('combobox', { name: 'Default speed' })
+  const stored = panel.getByText(persistent ? 'Saved on this device.' : 'For this page only.', { exact: true })
+  await stored.waitFor()
+  // A native key gesture exercises the same trust check as a real edit.
+  await speed.press('ArrowDown')
+  await stored.waitFor()
+  assert.equal(await speed.inputValue(), 'slow')
+  await panel.getByRole('button', { name: 'Preview voice' }).click()
+  await panel.getByText(/^Voice preview · /).waitFor()
+  await load(observation)
+  await load(poppy)
+  await speaker.press('Enter')
+  await panel.getByText('Voice and speed', { exact: true }).click()
+  await stored.waitFor()
+  assert.equal(await speed.inputValue(), persistent ? 'slow' : 'normal')
+  await panel.getByRole('button', { name: 'Reset' }).click()
+  await stored.waitFor()
+  assert.equal(await speed.inputValue(), 'normal')
   await panel.getByRole('button', { name: 'Close' }).click()
   await load(observation)
   const oak = page.getByRole('button', { name: 'Pronounce Quercus agrifolia' })
@@ -85,7 +104,7 @@ test('actual MV3 extension in isolated Chromium on routed fixtures', async t => 
   })
   t.after(() => context.close())
   const { page, errors } = await fixture(context)
-  await exercise(page, async url => { await page.goto(url) })
+  await exercise(page, async url => { await page.goto(url) }, true)
   await page.goBack()
   await page.locator('button[data-pronuntia]').first().waitFor()
   await page.goto(forum)
@@ -102,7 +121,7 @@ test('Firefox executes generated userscript twice at narrow width without reques
     await page.goto(url)
     await page.addScriptTag({ path: userscript })
     await page.addScriptTag({ path: userscript })
-  })
+  }, false)
   await page.goBack()
   await page.reload()
   await page.addScriptTag({ path: userscript })

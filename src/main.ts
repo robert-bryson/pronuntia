@@ -2,18 +2,26 @@ import { observe, type Binding } from './inat/observe.ts'
 import { Controller } from './audio/controller.ts'
 import { speechPort } from './audio/speech.ts'
 import { resolve } from './core/resolve.ts'
-import { catalog, media } from './platform/package.ts'
+import { catalog, media, storage } from './platform/package.ts'
+import { preferences } from './platform/preferences.ts'
 import { panelId } from './ui/controls.ts'
 import { createPanel } from './ui/panel.ts'
 
 function mount() {
   let active: Binding | undefined
+  const store = preferences(storage, () => panel.updateSettings())
+  const speech = speechPort(window, () => {
+    panel.updateSettings()
+    controller.voicesChanged()
+  }, () => store.value.voice)
   const panel = createPanel({
+    settings: { store, voices: speech.voices, recordings: !!media },
     getSpeaker: () => active?.control,
     play(item, slow) {
       // A React update can land between the last animation frame and a click.
       if (active) observer.refresh(active.label)
-      if (active) controller.play(item, slow)
+      if (!active) return
+      controller.play(store.value.playback === 'speech' ? { text: item.text } : item, slow)
     },
     choose(variant) {
       if (!active) return
@@ -22,8 +30,8 @@ function mount() {
     },
     close
   })
-  const speech = speechPort(window, () => controller.voicesChanged())
   const controller = new Controller(speech, media, panel.report)
+  void store.load()
 
   function close(restoreFocus = false) {
     controller.stop()
@@ -44,6 +52,7 @@ function mount() {
   return () => {
     close()
     observer.dispose()
+    store.dispose()
     speech.dispose()
     panel.dispose()
   }

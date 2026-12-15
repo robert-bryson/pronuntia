@@ -2,7 +2,25 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Controller, type State, type Callbacks } from '../src/audio/controller.ts'
 import { mediaPort } from '../src/audio/media.ts'
-import { speechPort } from '../src/audio/speech.ts'
+import { speechPort, voiceId, voiceLabel } from '../src/audio/speech.ts'
+
+test('voice identifiers use a stable local match across enumeration and handle missing URIs', () => {
+  const british = { name: 'Test', lang: 'en-GB', localService: true } as SpeechSynthesisVoice
+  const american = { ...british, lang: 'en-US', voiceURI: 'local:test' }
+  const voices = [american, british]
+  const input = Object.assign(new EventTarget(), { getVoices: () => voices.map(v => ({ ...v })) })
+  const speech = speechPort({ speechSynthesis: input, SpeechSynthesisUtterance: class {} } as unknown as Window & typeof globalThis,
+    () => {}, () => voiceId(british))
+  const list = speech.voices()
+  assert.equal(voiceLabel(list.selected!), 'Test (en-GB)')
+  assert.equal(voiceLabel({ ...american, name: '' }), 'en-US')
+  assert.equal(list.automatic?.lang, 'en-US')
+  assert.equal(list.missing, false)
+  voices.pop()
+  assert.equal(speech.voices().missing, true)
+  assert.equal(speech.voices().selected?.lang, 'en-US')
+  speech.dispose()
+})
 
 function fixture() {
   const states: State[] = []

@@ -2,6 +2,7 @@ import type { State } from '../audio/controller.ts'
 import { practiceWords, type Decision, type Playback } from '../core/resolve.ts'
 import { button, element, icon, panelId } from './controls.ts'
 import { collapseEmptyBodyCarets, listenForEscape } from './keyboard.ts'
+import { createSettings, type Settings } from './settings.ts'
 import { panelStyles, speakerStyles } from './styles.ts'
 
 function reference(title: string, url: string) {
@@ -13,6 +14,7 @@ function reference(title: string, url: string) {
 }
 
 type Actions = {
+  settings: Settings
   play(item: Playback, slow: boolean): void
   choose(variant: string): void
   getSpeaker(): HTMLButtonElement | undefined
@@ -45,11 +47,12 @@ export function createPanel(actions: Actions) {
   let slow = false
   function play(item: Playback, slower = false) {
     last = item
-    slow = slower
+    slow = slower || actions.settings.store.value.speed === 'slow'
     for (const child of words.children) {
       child.toggleAttribute('data-current', child.textContent === item.label && item !== plan)
     }
-    actions.play(item, slower)
+    settings.render()
+    actions.play(item, slow)
   }
 
   const section = element('section')
@@ -75,7 +78,9 @@ export function createPanel(actions: Actions) {
   const practice = element('div', '', 'practice')
   const words = element('div', '', 'row')
   practice.append(element('div', 'Practice by word', 'caption'), words)
-  section.append(title, variants, hint, status, links, row, practice)
+  const preview: Playback = { label: 'Voice preview', text: 'California poppy.', guided: false }
+  const settings = createSettings(actions.settings, () => play(preview))
+  section.append(title, variants, hint, status, settings.notice, links, row, practice, settings.details)
   shadow.append(element('style', panelStyles), header, section)
   document.body.append(host)
 
@@ -97,10 +102,17 @@ export function createPanel(actions: Actions) {
   }
 
   return {
+    updateSettings() {
+      if (!host.hidden) settings.render()
+    },
     show(decision: Decision, slower: boolean, keyboard: boolean) {
       if (host.parentNode !== document.body) document.body.append(host)
       if (style.parentNode !== document.head) document.head.append(style)
-      if (host.hidden) collapseEmptyBodyCarets()
+      const opening = host.hidden
+      if (opening) {
+        collapseEmptyBodyCarets()
+        settings.details.open = false
+      }
       plan = decision
       showSources(plan.reading)
       title.textContent = plan.label
@@ -115,6 +127,7 @@ export function createPanel(actions: Actions) {
       practice.hidden = items.length < 2
       words.replaceChildren(...items.map(word => button(word.label, () => play(word))))
       host.hidden = false
+      if (opening) host.scrollTop = 0
       play(plan, slower)
       if (keyboard) replay.focus({ preventScroll: true })
     },
@@ -123,8 +136,9 @@ export function createPanel(actions: Actions) {
       const source = clip ? 'Recording' : last.guided ? 'Synthesized · reviewed guide (estimate)' : 'Synthesized estimate'
       const target = last === plan ? '' : last.label + ' · '
       status.textContent = target + source + ' · ' + state.message
-      hint.textContent = last.hint ?? ''
-      hint.hidden = !last.hint
+      const currentHint = last === preview ? plan.hint : last.hint
+      hint.textContent = currentHint ?? ''
+      hint.hidden = !currentHint
       // A failed recording may have fallen back to blocked speech. Retry the
       // failed operation immediately, while the click still grants activation.
       retryItem = state.source === 'speech' && last.file ? { ...last, file: undefined } : last

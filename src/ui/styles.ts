@@ -37,7 +37,10 @@ export const panelStyles = `
 :host([hidden]), [hidden] { display: none !important; }
 * { box-sizing: border-box; }
 header, .row, button, .eyebrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-header { padding: 6px 8px 2px 18px; justify-content: space-between; gap: 0; }
+header {
+  padding: 6px 8px 2px 18px; justify-content: space-between; gap: 0;
+  position: sticky; top: 0; z-index: 1; background: white;
+}
 .eyebrow, .caption { color: #41644d; font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
 section { padding: 0 18px 18px; }
 h2 { margin: 0; font: italic 600 23px/1.22 Georgia, serif; }
@@ -64,6 +67,13 @@ select { min-height: 44px; background: #fff; margin-top: 10px; border: 1px solid
 .hint { margin-top: 6px; font-weight: 500; }
 .links { color: #506358; font-size: 13px; }
 .links:not(:empty) { margin-top: 8px; }
+details { border-top: 1px solid #dae6dd; margin-top: 14px; }
+summary { cursor: pointer; padding: 12px 0 6px; min-height: 44px; font-weight: 600; color: #155938; }
+details label { display: block; font-size: 13px; font-weight: 600; margin-top: 8px; }
+details select { display: block; width: 100%; margin-top: 4px; }
+details .row { margin-top: 12px; }
+.settings-message, .voice-notice { font-size: 13px; color: #506358; margin-top: 8px; }
+details .row button:first-child { flex: 1 1 auto; }
 a { color: #185f42; text-underline-offset: 2px; display: inline-block; padding: 5px 0; }
 @media (forced-colors: active) { button { border-color: ButtonText; } }
 `

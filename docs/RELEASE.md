@@ -1,15 +1,13 @@
-# Pronuntia 0.1.2
+# Pronuntia 0.4.0
 
 This desktop preview reads scientific names on iNaturalist with a local English voice. Pronunciations are estimates. The catalog has no approved readings or recordings.
 
 ## Changes
 
-- The player checks the local voice list before speech. If the list stays empty, **Retry** becomes available after seven seconds.
-- After a recording fails, **Retry** can repeat the speech request directly.
-- A site control keeps its Escape key events. Escape in the panel returns focus to the speaker.
-- The extension removes speakers from detached cards and frames. It also checks names when a disclosure opens or closes.
-- Incomplete hybrid names no longer get speakers. Conflicting taxon IDs prevent the use of a reviewed reading.
-- The catalog checks source URLs and rejects linked files in place of regular entries or recordings.
+- Open **Voice and speed** in a speaker panel. Choose a local English voice and the default speed.
+- Select **Preview voice** for a fixed sample. Use **Reset** to restore Automatic and Normal.
+- The extensions use the storage permission to save these choices on the device. The userscript keeps them on the current page.
+- Maintainers can compare ten names in the separate listening tool. Experimental readings and trial results stay out of distributed builds.
 
 The Firefox ID and the two permitted iNaturalist sites are unchanged. Read `PRIVACY.md` in the release folder or at the project root.
 
@@ -25,13 +23,13 @@ Disable any previous copy first.
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Select **Load Temporary Add-on…**.
-3. Select `pronuntia-0.1.2-firefox.xpi`. For a source build, select `dist/firefox/manifest.json`.
+3. Select `pronuntia-0.4.0-firefox.xpi`. For a source build, select `dist/firefox/manifest.json`.
 
 This XPI is unsigned. Firefox removes the [temporary extension](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) at restart. To remove it sooner, select **Remove** on the debugging page.
 
 ### Chrome or Edge
 
-1. Extract `pronuntia-0.1.2-chromium.zip` to a permanent folder.
+1. Extract `pronuntia-0.4.0-chromium.zip` to a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions`.
 3. Enable **Developer mode**.
 4. Select **Load unpacked**.

@@ -15,6 +15,7 @@ test('MV3 has only static injection on the two exact sites and no background cap
   const manifest = JSON.parse(read('chromium/manifest.json'))
   assert.deepEqual(manifest, {
     name: 'Pronuntia', version: pkg.version, manifest_version: 3,
+    permissions: ['storage'],
     description: pkg.description,
     content_scripts: [{ matches, js: ['content.js'], run_at: 'document_idle', all_frames: false }]
   })
@@ -41,6 +42,7 @@ test('Firefox pins the Gecko identity and declares no data collection without ex
 test('the metadata block comes first, without grants, requires or clips', () => {
   const script = read('pronuntia.user.js')
   assert.ok(script.startsWith('// ==UserScript==\n'))
+  assert.doesNotMatch(script, /(?:chrome|browser)\.storage|localStorage|sessionStorage/)
   assert.match(script, /^\/\/ @name Pronuntia \(local\)$/m)
   assert.match(script, /^\/\/ @namespace urn:pronuntia:local$/m)
   assert.ok(script.includes('// ==/UserScript==\n'))
@@ -69,5 +71,56 @@ for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.
     assert.deepEqual(calls, [])
     w.dispatchEvent(new w.Event('pagehide'))
     w.close()
+  })
+}
+
+for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.js']) {
+  test(key + ' starts immediately and only extensions apply late local settings', async t => {
+    const { window: w } = new JSDOM(poppyHeading.html, {
+      runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://inaturalist.org/taxa/48225'
+    })
+    t.after(() => { w.dispatchEvent(new w.Event('pagehide')); w.close() })
+    let release!: () => void
+    const loading = new Promise<void>(resolve => { release = resolve })
+    const calls: string[] = []
+    const local = {
+      async get(name: string) {
+        calls.push(name)
+        await loading
+        return { [name]: { version: 1, voice: 'gb', playback: 'speech', speed: 'slow' } }
+      },
+      async set() { calls.push('changed') }
+    }
+    const api = { storage: { local } }
+    const played: SpeechSynthesisUtterance[] = []
+    const voices = ['en-US', 'en-GB'].map((lang, i) => ({ lang, localService: true, voiceURI: i ? 'gb' : 'us' }))
+    Object.assign(w, {
+      [key.includes('firefox') ? 'browser' : 'chrome']: api,
+      speechSynthesis: Object.assign(new w.EventTarget(), {
+        getVoices: () => voices,
+        speak(item: SpeechSynthesisUtterance) { played.push(item) },
+        cancel() {}
+      }),
+      SpeechSynthesisUtterance: class {}
+    })
+    w.eval(read(key))
+    const speaker = w.document.querySelector('button')!
+    speaker.click()
+    assert.equal(played[0]!.voice, voices[0])
+    assert.equal(played[0]!.rate, 0.9)
+    release()
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(played.length, 1)
+    const extension = !key.endsWith('.user.js')
+    speaker.click()
+    assert.equal(played[1]!.voice, voices[extension ? 1 : 0])
+    assert.equal(played[1]!.rate, extension ? 0.62 : 0.9)
+    const panel = w.document.querySelector('[role=region]')!.shadowRoot!
+    const speed = panel.querySelector<HTMLSelectElement>('[aria-label="Default speed"]')!
+    speed.value = 'normal'
+    speed.dispatchEvent(new w.Event('change'))
+    await Promise.resolve()
+    assert.deepEqual(calls, extension ? ['pronuntiaPreferences'] : [], 'page events must never write extension settings')
+    assert.equal(speed.value, extension ? 'slow' : 'normal')
   })
 }

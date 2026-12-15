@@ -47,6 +47,7 @@ export function compile(entries: unknown[], read?: (file: string) => Buffer) {
       primaries.set(locale, (primaries.get(locale) ?? 0) + Number(primary))
       const variant: Reading = { id, locale, convention, primary, hint, speakAs, references, words }
       if (v.clip) {
+        if (allowNameOnly) throw new Error('A recording requires an exact taxon ID for ' + v.id)
         if (!read) throw new Error('Missing audio reader for ' + v.clip.file)
         if (audio.has(v.clip.file)) throw new Error('Duplicate clip ' + v.clip.file)
         const data = read(v.clip.file)

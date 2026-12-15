@@ -62,7 +62,7 @@ The pilot accepts original or licensed recordings under CC0 1.0 or CC BY 4.0. Do
 
 1. Listen to the exact file.
 2. Check the name, pronunciation convention, creator, and edits.
-3. Use one recording for each applicable reviewed variant.
+3. Use one recording for each applicable reviewed variant. Set `allowNameOnly` to `false` for the record.
 4. Put the regular file in `catalog/audio/`. Use a lowercase name such as `oak-1.wav`.
 5. Set `clip.file` to the relative path, for example `audio/oak-1.wav`.
 6. Run `shasum -a 256 catalog/audio/oak-1.wav` with the actual file name.

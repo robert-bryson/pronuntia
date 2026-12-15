@@ -59,13 +59,28 @@ The build writes this file to `dist/`. A release includes a separate copy. See t
 | Stop playback | Select **Close**. With focus on the speaker or panel, press **Escape** to return to the speaker. |
 | Follow the original link | Select the linked name. |
 
+### Choose a voice and speed
+
+1. Open a speaker panel and expand **Voice and speed**.
+2. Choose a local English voice. **Automatic** prefers US English and then another local English voice.
+3. Choose **Normal** or **Slow** for the default speed.
+4. Select **Preview voice** to hear “California poppy.” Select **Replay** to hear the scientific name again.
+
+Changes apply to the next request. **Reset** restores the defaults. If a saved voice disappears, the panel shows a warning and uses Automatic. A build with recordings also offers **Speech only** under **Playback**.
+
+The extensions save these preferences on the device. The userscript keeps them until the page reloads. A first click during loading uses the defaults.
+
 ### If you hear no sound
 
 - If the panel shows **Waiting for voices**, leave it open. **Retry** becomes available when the browser reports voices or after seven seconds.
 - If the browser has no local English voice, install or enable one on your device.
 - Select **Retry**. This repeats the last request, including the selected word and speed.
 
-Pronuntia first looks for a local US English voice. It then checks for another local English voice. The [privacy notice](PRIVACY.md) explains voice selection, page access, and cancellation.
+The [privacy notice](PRIVACY.md) explains voice selection, page access, and cancellation.
+
+## Compare pronunciations offline
+
+Run `npm run listen`. Open `local/listening.html` to compare scientific spellings with experimental speech text for ten names. Start with California poppy. See the [trial instructions](CONTRIBUTING.md#compare-two-pronunciations) before recording results. The page and its proposals stay outside the distributed builds.
 
 ## How Pronuntia selects a reading
 
