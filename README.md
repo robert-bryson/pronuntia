@@ -4,7 +4,7 @@ Pronuntia adds a speaker beside scientific names on iNaturalist. Use it on a tax
 
 You need a desktop browser and a local English voice. You can use Pronuntia without an account or an API key. Enable only one copy at a time.
 
-**0.4.1 is a local preview.** It fixes settings, voice selection, and listening trials. The [test log](docs/TESTED.md) lists the local checks for this build and the live site tests for 0.4.0.
+**0.4.2 is a local preview.** In Explore List, the speaker follows the last word of the scientific name. A long name can wrap to a second line. The speaker stays beside it. See the [test log](docs/TESTED.md) for the browser checks.
 
 ## Get the files
 
@@ -77,6 +77,12 @@ If a voice disappears, the panel shows a warning. **Retry** uses Automatic if an
 The extensions save each setting on the device. You can play a name while settings load. The first request uses the available settings. A change to the speed keeps your saved voice. If a save fails, your change still works on the current page.
 
 The userscript keeps settings in memory. If you go Back to a cached page, the settings return. Reload the page to clear them.
+
+### If you hear a click at the end
+
+Pronuntia requests 80% volume for each spoken name, practice word, and voice preview. This setting leaves your device volume unchanged. The browser controls how the sound ends.
+
+If a click remains in Firefox on macOS, compare **Preview voice** with **Replay**. A click after both can match [a macOS speech issue that Mozilla tracks](https://bugzilla.mozilla.org/show_bug.cgi?id=2057741). The click can persist at a lower speech volume.
 
 ### If you hear no sound
 

@@ -1,12 +1,12 @@
 # Pronuntia implementation roadmap
 
-**0.4.1 is a local preview.** The [engineering review](REVIEW.md) covers the fixes since 0.4.0. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
+**0.4.2 is a local preview.** The [release notes](RELEASE.md) cover speaker placement and speech volume. The [engineering review](REVIEW.md) covers 0.4.1. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
 
-### Progress on December 14, 2026
+### Progress on December 15, 2026
 
 | Work | Status | Next check |
 | --- | --- | --- |
-| A. Desktop verification | Chrome, Firefox, and Tampermonkey passed the [0.4.0 live checks](TESTED.md#live-inaturalist-checks). The two Firefox test copies used a separate Gecko ID. | Run Playwright outside the current sandbox. Test 0.4.1 with the release ID in a clean profile. Check offline playback and network traffic. |
+| A. Desktop verification | Chrome, Firefox, and Tampermonkey passed the [0.4.0 live checks](TESTED.md#live-inaturalist-checks). Firefox and the in-app browser passed the local 0.4.2 List checks. | Run Playwright outside the current sandbox. Test 0.4.2 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
 | B. Reviewed readings | The [listening tool](../CONTRIBUTING.md#compare-two-pronunciations) covers all ten names. Tests exercise reviewed variants in all three builds. | Compare California poppy with a reference on two systems. Keep each proposal out of releases until a reviewer approves it. |
 | C. Recordings | A synthetic WAV exercises validation, packaging, playback fallback, and rollback. | Obtain permission and review the first real clip. Check the installed extensions on the live site. |
 | D. Voice and speed | Implemented and tested. Extensions save local choices. The userscript keeps them for one page. | Retest on a second operating system. |

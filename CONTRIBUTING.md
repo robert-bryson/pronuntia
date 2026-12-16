@@ -93,7 +93,7 @@ Include the browser, operating system, voice, network status, and minimum steps 
 
 Start with saved 0.4.0 settings. Change one setting before loading finishes. Confirm that the other values survive a reload. Open two tabs. Change the speed in one tab and the voice in the other. Reload to check both values. Select **Reset** and reload again.
 
-Version 0.4.1 reads the 0.4.0 object for settings that have no separate key. Each edit writes only the changed fields. Reset replaces all three fields and clears the old choices. If you return to 0.4.0, check your settings. That version cannot read the separate keys.
+Versions 0.4.1 and 0.4.2 read the 0.4.0 object for settings that have no separate key. Each edit writes only the changed fields. Reset replaces all three fields and clears the old choices. If you return to 0.4.0, check your settings. That version cannot read the separate keys.
 
 ## Prepare a release
 

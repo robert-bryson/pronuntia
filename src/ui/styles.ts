@@ -1,26 +1,47 @@
+// Padding keeps the speaker on the last line in Firefox, where a trailing margin can wrap.
+// Move the button into that space, leaving 4px between the icon and the text.
+function reserveSpeakerSpace(diameter: number) {
+  return `
+    :is(.sciname, a):has(+ button[data-pronuntia]) {
+      margin-inline-end: 0; padding-inline-end: ${diameter + 4}px;
+    }
+    :is(.sciname, a) + button[data-pronuntia] { margin-inline-start: -${diameter}px; }
+  `
+}
+
+const desktopSize = 22
+const touchSize = 44
+
 export const speakerStyles = `
 button[data-pronuntia] {
   all: initial;
-  display: inline-flex; vertical-align: middle; margin-inline: 4px 2px;
+  display: inline-flex; vertical-align: middle; position: relative; top: -1px;
+  font-size: inherit; line-height: 1; margin-inline: 4px 0;
   align-items: center; justify-content: center; cursor: pointer;
-  width: 30px; height: 30px; box-sizing: border-box; flex: none;
+  --pronuntia-size: clamp(18px, 1.4em, ${desktopSize}px);
+  width: var(--pronuntia-size); height: var(--pronuntia-size); box-sizing: border-box; flex: none;
   background: #edf5ed; color: #185937; border: 1px solid #c5dcca; border-radius: 50%;
   touch-action: manipulation;
+}
+/* Keep a 24px pointer target without increasing the line height. */
+button[data-pronuntia]::before {
+  content: ""; position: absolute; width: 24px; height: 24px;
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
 }
 button[data-pronuntia]:is(:hover,[aria-expanded="true"]) {
   background: #155938; border-color: #155938; color: white;
 }
 button[data-pronuntia]:focus-visible { outline: 3px solid #0064b5; outline-offset: 2px; }
-button[data-pronuntia] svg { pointer-events: none; }
-/* Only adjust the immediate block link next to a mounted control. */
+button[data-pronuntia] svg { width: 75%; height: 75%; max-width: 20px; max-height: 20px; pointer-events: none; }
+/* A full-width link puts the button at the edge of the column. Let it wrap as text. */
 :is(.sciname, a):has(+ button[data-pronuntia][data-align]) {
-  display: inline-block !important; vertical-align: middle; margin-inline-start: 4px; max-width: calc(100% - 42px);
-  overflow-wrap: anywhere;
+  display: inline !important; vertical-align: baseline; white-space: normal; overflow-wrap: anywhere;
 }
-@media (pointer: coarse) {
-  :is(.sciname, a):has(+ button[data-pronuntia][data-align]) { max-width: calc(100% - 56px); }
+@supports selector(:has(*)) {
+  ${reserveSpeakerSpace(desktopSize)}
+  @media (pointer: coarse) { ${reserveSpeakerSpace(touchSize)} }
 }
-@media (pointer: coarse) { button[data-pronuntia] { width: 44px; height: 44px; } }
+@media (pointer: coarse) { button[data-pronuntia] { --pronuntia-size: ${touchSize}px; } }
 `
 
 export const panelStyles = `

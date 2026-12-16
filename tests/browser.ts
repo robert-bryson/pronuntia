@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { chromium, firefox, type BrowserContext, type Page } from 'playwright'
-import { hiddenRank, oakHeading, poppyHeading } from '../fixtures/dom.ts'
+import { exploreList, hiddenRank, oakHeading, poppyHeading } from '../fixtures/dom.ts'
 import { draft, guides, primary, secondary } from '../fixtures/catalog.ts'
 import { artifacts, userscriptFile } from '../scripts/artifacts.ts'
 import { compile, loadCatalog } from '../scripts/catalog.ts'
@@ -15,9 +15,17 @@ const releasedReading = loadCatalog().reviewedEntries
   ?.variants.find(v => v.locale === 'en-US' && v.primary)
 const poppy = 'https://www.inaturalist.org' + poppyHeading.path
 const observation = 'https://inaturalist.org' + oakHeading.path
+const list = 'https://www.inaturalist.org' + exploreList.path
 const destination = 'https://inaturalist.org/taxa/48627'
 const forum = 'https://forum.inaturalist.org/'
 const pages = new Map([
+  [list, `<style>
+    td.taxon { display: flex; flex-direction: column; width: 200px; font: 14px/20px Arial, sans-serif }
+    .display-name { display: block }
+    .sciname { font-style: italic }
+    .secondary-name::before { content: "(" }
+    .secondary-name::after { content: ")" }
+  </style>` + exploreList.html],
   [poppy.split('#')[0]!, poppyHeading.html],
   [observation, oakHeading.html + hiddenRank.html],
   [destination, '<h1>Taxon detail</h1>'],
@@ -43,7 +51,42 @@ async function fixture(context: BrowserContext) {
   return { page, errors }
 }
 
+async function checkList(page: Page) {
+  await page.getByRole('button', { name: 'Pronounce Muricea' }).waitFor()
+  const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+  const rows = await page.locator('td.taxon').evaluateAll(cells => {
+    const results = []
+    for (const width of [200, 145, 175]) {
+      for (const cell of cells) (cell as HTMLElement).style.width = width + 'px'
+      for (const cell of cells) {
+        const label = cell.querySelector('.sciname')!
+        const range = document.createRange()
+        range.selectNodeContents(label.lastChild!)
+        const line = Array.from(range.getClientRects()).at(-1)!
+        const button = cell.querySelector('a + button[data-pronuntia]')!
+        const box = button.getBoundingClientRect()
+        const center = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+        results.push({
+          name: label.lastChild!.textContent, width, size: box.width,
+          clickable: center === button && label.contains(document.elementFromPoint(line.x + 2, line.y + line.height / 2)),
+          gap: box.left - line.right, offset: box.y + box.height / 2 - line.y - line.height / 2
+        })
+      }
+    }
+    return results
+  })
+  assert.equal(rows.length, 3 * exploreList.expected.length)
+  for (const row of rows) {
+    assert.ok(row.clickable, JSON.stringify(row))
+    // The gap includes the site's closing parenthesis when present.
+    assert.ok(row.gap >= 1 && row.gap <= 14 && Math.abs(row.offset) <= 3, JSON.stringify(row))
+    assert.ok(coarse ? row.size === 44 : row.size >= 18 && row.size <= 22, JSON.stringify(row))
+  }
+}
+
 async function exercise(page: Page, load: (url: string) => Promise<void>, persistent: boolean) {
+  await load(list)
+  await checkList(page)
   await load(poppy)
   const speaker = page.getByRole('button', { name: 'Pronounce Eschscholzia californica' })
   await speaker.waitFor()

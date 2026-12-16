@@ -18,6 +18,7 @@ export function installSpeech(win: JSDOM['window'], voices: Voice[], autoStart =
     speechSynthesis: api,
     SpeechSynthesisUtterance: class {
       text: string
+      volume = 1
       constructor(text: string) { this.text = text }
     }
   })

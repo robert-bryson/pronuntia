@@ -1,6 +1,6 @@
 # Sources and media
 
-Pronuntia 0.4.1 uses browser speech. It contains no approved pronunciation guides or recordings. Each extension and the release folder include `CREDITS.txt`. That file lists the recordings in the build.
+Pronuntia 0.4.2 uses browser speech. It contains no approved pronunciation guides or recordings. Each extension and the release folder include `CREDITS.txt`. That file lists the recordings in the build.
 
 ## California poppy
 

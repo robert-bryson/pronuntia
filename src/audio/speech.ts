@@ -53,6 +53,8 @@ export function speechPort(win: Window & typeof globalThis, changed = () => {}, 
       utterance.voice = selected
       utterance.lang = selected.lang
       utterance.rate = rate
+      // Leave headroom for loud voices. Web Speech controls level for the whole utterance.
+      utterance.volume = 0.8
       utterance.onstart = events.started
       utterance.onend = () => {
         if (active === utterance) active = undefined

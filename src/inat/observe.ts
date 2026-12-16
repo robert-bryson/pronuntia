@@ -41,7 +41,8 @@ export function observe(
     const result = inPage ? extract(label, url) : null
     const anchor = anchorFor(label)
     const align = result?.kind === 'candidate' &&
-      ['block', 'table', 'flow-root', 'flex'].includes(getComputedStyle(anchor).display)
+      ['block', 'inline-block', 'table', 'inline-table', 'flow-root', 'flex', 'inline-flex', 'grid', 'inline-grid']
+        .includes(getComputedStyle(anchor).display)
     return { label, result, anchor, align }
   }
 

@@ -1,5 +1,21 @@
 # Pronuntia test log
 
+## 0.4.2 local preview
+
+December 15, 2026. Tests used macOS on Apple silicon, Node.js 24.22.3, and npm 11.21.3. We inspected the live Explore List layout. Firefox 162.0 and the in-app browser ran the generated userscript on local copies of that layout. We did not install this build in a browser profile.
+
+| Check | Result |
+| --- | --- |
+| Explore List | Both browsers passed nine checks with a short name, a wrapped name, and a genus at three widths. Hit tests confirmed that the name and the speaker have separate click targets. |
+| Additional widths | Both browsers passed 1,089 cases at widths from 120 to 240 pixels, plus 27 example rows. A trailing margin let the button wrap alone in 222 Firefox cases. Reserving space with padding fixed those cases. |
+| Spacing | In the in-app browser, the gap after *Semele decisa* decreased from 68 to 9 pixels, including the closing parenthesis. The diameter decreased from 30 to 19.6 pixels. The center of the speaker beside *Arctostaphylos glandulosa mollis* moved from 10 pixels above the last line to within 1 pixel of its center. |
+| Local speech | In the in-app browser, Samantha at normal speed and Daniel at slow speed read *Semele decisa*. Both requests used volume 0.8. Both reached **Finished** without cancellation. An end event cannot confirm that a click is gone. [Mozilla tracks a similar sound on macOS](https://bugzilla.mozilla.org/show_bug.cgi?id=2057741). |
+| 500-card fixture | After 100 replacements the in-app browser reported 500 speakers, zero detached controls, and zero full scans. The 95th percentile was 0.20 ms per update. |
+| Automated checks | All 175 Node tests passed. Catalog validation and TypeScript passed. Firefox lint reported no errors, warnings, or notices. A rebuild from the source archive matched the unsigned Firefox extension. All release and signing checksums passed. |
+| Playwright 1.65.2 | Chromium and Firefox exited with `SIGABRT` before the four browser tests could load a page in the macOS sandbox. The local browser checks above ran separately. |
+
+To repeat the focused Node checks, run `node --test --test-name-pattern='natural end|full-width link' tests/app.test.ts`. Before the fix, speech used volume 1 and the full-width inline link had no alignment flag. Run `npm run test:browser` for the nine List checks in each browser. Repeat the [installed browser checks](#checks-before-a-public-release) before distribution.
+
 ## 0.4.1 local preview
 
 December 14, 2026. The review used macOS on Apple silicon, Node.js 24.22.3, and npm 11.21.3. No browser extension was installed for this review. The [live site checks](#live-inaturalist-checks) below apply to 0.4.0.
@@ -73,7 +89,7 @@ December 14, 2026. The test computer ran macOS 27.2.1 on Apple silicon. The comm
 
 ## Coverage
 
-Run `npm run test:coverage` to repeat the Node tests with coverage. The 0.4.0 and 0.4.1 runs used the same Node version and source filters.
+Run `npm run test:coverage` to repeat the Node tests with coverage. The 0.4.x runs used the same Node version and source filters.
 
 | Revision | Tests passed | Lines | Branches | Functions |
 | --- | ---: | ---: | ---: | ---: |
@@ -81,6 +97,7 @@ Run `npm run test:coverage` to repeat the Node tests with coverage. The 0.4.0 an
 | 0.1.2 | 128 | 100.00% | 97.24% | 100.00% |
 | 0.4.0 | 149 | 100.00% | 97.56% | 100.00% |
 | 0.4.1 | 172 | 100.00% | 100.00% | 100.00% |
+| 0.4.2 | 175 | 100.00% | 100.00% | 100.00% |
 
 Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. The set of measured files differs by version.
 
@@ -132,13 +149,13 @@ The in-app desktop browser tested the 320 px layout, changed labels, back naviga
 3. Load the extracted ZIP in a Chromium test profile.
 4. Load the unsigned XPI temporarily in desktop Firefox.
 5. Install the userscript through a Firefox userscript manager. Enable only one build at a time.
-6. Test a taxon page, a public observation, and a changing Explore grid for each build.
+6. Test a taxon page, a public observation, and both Grid and List in Explore. Check that the speaker stays beside the last word when a name wraps.
 7. Check repeated names, hidden names, removed cards, both name orders, and repeated script injection.
 8. Use Enter, Space, Shift-click, and Escape with a physical keyboard. Check the first Escape during and after playback.
 9. Check touch controls, narrow screens, and 200% zoom.
 10. Follow the original link. Check reload, Back, and Forward.
 11. Check for unexpected network requests. Disconnect after the page loads. Repeat playback offline.
-12. Check delayed voices, missing voices, and Retry.
+12. Check delayed voices, missing voices, and Retry. Listen for clicks at both speeds with at least two local voices.
 13. Restore the previous release. Verify that it works.
 14. Record each browser, operating system, and result.
 

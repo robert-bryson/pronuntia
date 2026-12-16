@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { installSpeech } from '../fixtures/speech.ts'
 import { build } from 'esbuild'
-import { duplicateNames, gridCard, noCommonName, oakHeading, poppyHeading } from '../fixtures/dom.ts'
+import { duplicateNames, exploreList, gridCard, noCommonName, oakHeading, poppyHeading } from '../fixtures/dom.ts'
 
 const bundle = (await build({
   entryPoints: ['src/main.ts'], bundle: true, write: false, format: 'iife',
@@ -51,6 +51,23 @@ for (const sample of [poppyHeading, oakHeading]) {
     assert.match(p.panel().querySelector('[role=status]')!.textContent, /Synthesized estimate/)
   })
 }
+
+test('normal and slow speech leave headroom and a natural end never cancels or appends sound', t => {
+  const p = page(t, exploreList)
+  p.speakers()[0]!.click()
+  for (const [index, rate] of [0.9, 0.62].entries()) {
+    if (index) p.button('Slower').click()
+    const utterance = p.plays[index]!
+    assert.equal(utterance.text, 'Semele decisa')
+    assert.equal(utterance.rate, rate)
+    assert.equal(utterance.volume, 0.8)
+    utterance.onend!(new p.win.Event('end') as SpeechSynthesisEvent)
+    assert.match(p.panel().querySelector('[role=status]')!.textContent, /Finished/)
+  }
+  p.button('Close').click()
+  assert.equal(p.plays.length, 2)
+  assert.equal(p.cancelled, 0)
+})
 
 test('reused nodes, changed links, hidden ancestors and detached labels invalidate active controls', async t => {
   const p = page(t)
@@ -175,6 +192,24 @@ test('cloning an already enhanced card does not duplicate the control', async t 
   assert.equal(p.speakers().length, 2)
   p.speakers()[1]!.click()
   assert.equal(p.plays.at(-1)?.text, 'Salvia apiana')
+})
+
+test('Explore keeps the speaker outside a full-width link and follows changes to its display', async t => {
+  const p = page(t, exploreList)
+  const link = p.doc.querySelectorAll('a.secondary-name')[1] as HTMLAnchorElement
+  const speaker = p.speakers()[1]!
+  assert.equal(speaker.previousElementSibling, link)
+  assert.ok(speaker.hasAttribute('data-align'))
+  speaker.click()
+  assert.equal(p.plays[0]?.text, 'Arctostaphylos glandulosa mollis')
+  assert.equal(link.getAttribute('href'), '/observations/2')
+  link.style.display = 'inline'
+  await p.frame()
+  assert.equal(speaker.hasAttribute('data-align'), false)
+  link.style.display = 'none'
+  await p.frame()
+  assert.equal(speaker.isConnected, false)
+  assert.equal(p.host().hidden, true)
 })
 
 test('Explore can toggle a previously block-level name or change rank without losing the link', async t => {
