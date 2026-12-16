@@ -2,13 +2,15 @@
 
 Pronuntia adds a speaker beside scientific names on iNaturalist. Use it on a taxon page, an observation, or an Explore card. **The pronunciation is an estimate.**
 
-**Pronuntia 0.5.1 uses Local by default.** It uses an installed English voice. You need no account, key, or helper. This preview has no automatic updates. Enable only one copy at a time.
+**Pronuntia 0.6.0 uses Local by default.** It uses an installed English voice. You need no account, key, or helper. This preview has no automatic updates. Enable only one copy at a time.
+
+To hear two voices read the same name, open **Voice and speed → Compare voices**. Start with California poppy. You can [adjust the speed and compare results](#compare-voices).
 
 To try an online voice, open **Voice and speed → Speech engine**. Each remote engine needs your consent. See [setup](#choose-a-speech-engine), [privacy](PRIVACY.md), and the [test log](docs/TESTED.md).
 
 ## Get the files
 
-If you have the release files, follow the [installation or update instructions](docs/RELEASE.md#install-or-update-one-copy). An upgrade from 0.4 keeps your local voice and speed. If you used OpenAI in 0.5.0, pair the helper again after the update.
+If you have the release files, follow the [installation or update instructions](docs/RELEASE.md#install-or-update-one-copy). An update keeps compatible settings, including an engine you enabled in 0.5. If you use OpenAI, restart the helper with the new version and pair it again.
 
 To build from source, install Node.js 24 and npm. Keep a copy of the previous release outside `dist/`. Each build replaces that folder.
 
@@ -93,7 +95,9 @@ The voice is AI-generated. **Each request can incur an API charge**, including a
 4. In the extension tab, enter only the 24-character **pairing code** from the terminal. Select **Pair and use OpenAI**. Wait for confirmation.
 5. Return to iNaturalist. Select an **OpenAI voice** such as Marin or Cedar. Select **Replay**.
 
-The helper uses [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). Press **Ctrl+C** in the terminal to stop it.
+The helper uses [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). Press **Ctrl+C** in the terminal to stop it. The [live checks for this preview](docs/TESTED.md) returned no audio. Real provider playback remains unverified.
+
+**Reuse OpenAI audio** is off by default. Enable it to replay the same text with the same voice and speed from memory. **Cached** means the extension used a saved clip and made no new API request. A different speed, a new pairing, or an expired clip can cause a new charge. See [limits and clearing](PRIVACY.md#optional-openai-audio-reuse).
 
 Pair again after a browser or helper restart, an extension reload, or a switch away from OpenAI. If setup fails, check the engine in your other tabs. To try again, use the code in the open terminal.
 
@@ -103,10 +107,10 @@ Pair again after a browser or helper restart, an extension reload, or a switch a
 
 1. Open a speaker panel and expand **Voice and speed**.
 2. Choose a voice. For browser speech, **Automatic** prefers US English and then another English voice from the selected engine.
-3. Choose **Normal** or **Slow** for the default speed.
+3. Set **Default speed** to **Normal** (0.90×), **Slow** (0.62×), or **Custom**. Use the slider or arrow keys to set 0.50× to 1.50× in steps of 0.01×.
 4. Select **Preview voice** to hear “California poppy.” Select **Replay** to hear the scientific name again.
 
-Changes apply to the next request. A build with recordings also offers **Speech only** under **Playback**.
+Changes apply to the next request. **Slower** and Shift-click cap the speech rate at 0.62×. They keep a lower rate if you selected one. A build with recordings also offers **Speech only** under **Playback**.
 
 If your local voice disappears, the panel shows a warning. **Retry** uses Automatic if another local English voice is available. If two voices have the same name and language, use the identifier in the list to tell them apart.
 
@@ -114,9 +118,20 @@ The extensions save each setting on this device. If you click before settings lo
 
 The userscript supports Local and remote browser voices. It keeps settings in memory. If you go Back to a cached page, the settings return. Reload the page to clear them. OpenAI requires the private extension page and background script.
 
+### Compare voices
+
+1. Select a speaker and open **Voice and speed → Compare voices**.
+2. Choose one of ten names under **Sample name**. Select **Play sample** once. Wait for the result.
+3. Rate what you hear. Choose **Clear**, **Clipped ending**, **Wrong stress**, or **Uncertain**.
+4. Change the voice or speed above the comparison. Play the same sample again. To compare engines, enable each one separately.
+
+Each result shows the engine, voice, requested rate, and start delay. The panel keeps the last six completed plays per name on this page. **Clear results** removes all comparisons. **Replay** always plays the name from iNaturalist. Each remote sample uses your selected provider and can incur a charge.
+
+**Start** measures the delay from the playback request to the engine's start signal. For OpenAI, the extension buffers the whole clip before it starts playback. **First audio** measures the time from the helper's connection attempt to the first audio chunk. Neither measurement includes the time for sound to reach your ears.
+
 ### If you hear a click at the end
 
-Pronuntia uses 80% volume for speech and leaves your device volume unchanged. The browser controls how Web Speech ends. For OpenAI audio, Pronuntia fades the final 25 milliseconds of audible sound.
+Pronuntia uses 80% volume for speech and leaves your device volume unchanged. The browser controls how local and remote browser speech ends. For OpenAI audio, Pronuntia fades in for up to 5 ms and out for up to 25 ms. It allows 40 ms of silence before it closes the audio output.
 
 If a click remains in Firefox on macOS, compare **Preview voice** with **Replay**. A click after both can match [a macOS speech issue that Mozilla tracks](https://bugzilla.mozilla.org/show_bug.cgi?id=2057741). The click can persist at a lower speech volume.
 
@@ -124,7 +139,8 @@ If a click remains in Firefox on macOS, compare **Preview voice** with **Replay*
 
 - If the panel shows **Waiting for voices**, leave it open. **Retry** becomes available when the browser reports voices or after seven seconds.
 - If the browser has no local English voice, install or enable one on your device.
-- Select **Retry**. This repeats the last request, including the selected word and speed.
+- If OpenAI is disconnected, open **OpenAI setup → Check helper**. This checks only the local pairing. It sends no text to OpenAI. See [developer diagnostics](CONTRIBUTING.md#check-an-openai-session) to test the connection to OpenAI.
+- For a provider error, follow the message before trying again. **Retry** repeats the failed text and speed with the selected voice. If playback starts and stalls for 90 seconds, the panel offers Retry. Pronuntia never retries an OpenAI request automatically.
 
 The [privacy notice](PRIVACY.md) explains voice selection, page access, and cancellation.
 

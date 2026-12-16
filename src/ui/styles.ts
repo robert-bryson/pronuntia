@@ -92,6 +92,11 @@ details { border-top: 1px solid #dae6dd; margin-top: 14px; }
 summary { cursor: pointer; padding: 12px 0 6px; min-height: 44px; font-weight: 600; color: #155938; }
 details label { display: block; font-size: 13px; font-weight: 600; margin-top: 8px; }
 details select { display: block; width: 100%; margin-top: 4px; }
+details input[type=range] { display: block; width: 100%; margin: 0; min-height: 38px; accent-color: #145c39; }
+details label span { font-variant-numeric: tabular-nums; color: #155938; }
+.reuse { cursor: pointer; padding-block: 7px; }
+.reuse input { accent-color: #145c39; margin: 0 6px 0 0; vertical-align: middle; }
+.reuse small { display: block; font-size: 12px; font-weight: normal; color: #506358; margin-top: 4px; }
 .consent { margin-top: 8px; padding: 10px; border-radius: 8px; background: #f0f6f1; font-size: 13px; }
 .consent button { background: white; border-color: #b7cebf; }
 .consent button:first-child { color: white; background: #145c39; }
@@ -99,6 +104,11 @@ details select { display: block; width: 100%; margin-top: 4px; }
 details .row { margin-top: 12px; }
 .settings-message, .voice-notice { font-size: 13px; color: #506358; margin-top: 8px; }
 details .row button:first-child { flex: 1 1 auto; }
+.comparisons p { color: #506358; font-size: 13px; margin: 6px 0; }
+.comparisons ul { margin: 0; padding: 0; list-style: none; }
+.comparisons li { margin-top: 8px; padding: 10px 12px; border: 1px solid #dce9df; border-radius: 10px; font-size: 13px; }
+.comparisons li span { display: block; color: #506358; font-variant-numeric: tabular-nums; }
+.comparisons li select { min-height: 36px; }
 a { color: #185f42; text-underline-offset: 2px; display: inline-block; padding: 5px 0; }
 @media (forced-colors: active) { button { border-color: ButtonText; } }
 `

@@ -6,6 +6,7 @@ import { relay } from './relay.ts'
 const allow = document.querySelector<HTMLButtonElement>('#allow')!
 const local = document.querySelector<HTMLButtonElement>('#local')!
 const pair = document.querySelector<HTMLButtonElement>('#pair')!
+const check = document.querySelector<HTMLButtonElement>('#check')!
 const code = document.querySelector<HTMLInputElement>('#code')!
 const result = document.getElementById('result')!
 const remote = document.getElementById('browser-remote')!
@@ -24,6 +25,7 @@ if (firefox) window.speechSynthesis?.addEventListener('voiceschanged', updateVoi
 
 function busy(working: boolean) {
   pair.disabled = working || !supported
+  check.disabled = pair.disabled
   updateVoices()
   local.disabled = working
 }
@@ -75,6 +77,29 @@ async function choose(engine: Engine) {
     result.textContent = engineNames[engine] + ' speech selected. Return to iNaturalist and choose Replay.'
   } catch {
     result.textContent = 'Could not save your choice. Check extension permissions and try again.'
+  } finally { busy(false) }
+}
+
+check.onclick = async event => {
+  if (!event.isTrusted) return
+  busy(true)
+  try {
+    const active = await consent.activePairing()
+    if (!active) result.textContent = 'Pair the helper first. Enter its current code above.'
+    else if (!await permission()) result.textContent = 'Website content permission is off. Pair again to request it.'
+    else {
+      result.textContent = 'Checking the local helper…'
+      const connected = await relay(active.code, null) === 'paired'
+      if ((await consent.activePairing())?.id !== active.id || !await permission()) {
+        result.textContent = 'The pairing or permission changed. Check your engine selection.'
+        return
+      }
+      result.textContent = connected
+        ? 'The helper is connected. This check does not test your OpenAI account.'
+        : 'Could not verify the helper. Start it and pair again with the current code.'
+    }
+  } catch {
+    result.textContent = 'Could not check this pairing. Check your extension permissions.'
   } finally { busy(false) }
 }
 

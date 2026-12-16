@@ -1,16 +1,17 @@
 # Pronuntia implementation roadmap
 
-**0.5.1 is a local preview.** The [release notes](RELEASE.md) describe the optional engines. The [engineering review](REVIEW.md) covers consent and playback fixes. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
+**0.6.0 is a local preview.** The [release notes](RELEASE.md) describe speed, voice comparisons, and optional OpenAI audio reuse. The [engineering review](REVIEW.md) covers the earlier consent and playback fixes. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
 
-### Progress on December 15, 2026
+### Progress on December 16, 2026
 
 | Work | Status | Next check |
 | --- | --- | --- |
-| A. Desktop verification | The [test log](TESTED.md) covers the 0.4.0 installations, 0.4.2 List layout, 0.5.0 Firefox test on California poppy, and 0.5.1 local tests. | Run Playwright on a host that can start both browsers. Test 0.5.1 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
+| A. Desktop verification | The [test log](TESTED.md) covers the 0.4.0 installations, 0.4.2 List layout, 0.5.0 Firefox test on California poppy, and 0.6.0 local tests. | Run Playwright on a host that can start both browsers. Test 0.6.0 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
 | B. Reviewed readings | The [listening tool](../CONTRIBUTING.md#compare-two-pronunciations) covers all ten names. Tests exercise reviewed variants in all three builds. | Compare California poppy with a reference on two systems. Keep each proposal out of releases until a reviewer approves it. |
 | C. Recordings | A synthetic WAV exercises validation, packaging, playback fallback, and rollback. | Obtain permission and review the first real clip. Check the installed extensions on the live site. |
 | D. Voice and speed | Implemented and tested. Extensions save local choices. The userscript keeps them for one page. | Retest on a second operating system. |
-| Optional remote speech | Firefox used a simulated OpenAI helper on the live site. The browser voice test used synthetic voices. | With explicit consent, check real provider audio, latency, and costs. Repeat the installation tests on Chromium. |
+| Optional remote speech | The simulated provider and local pairing tests passed. Two live OpenAI checks returned no audio. | Isolate the provider failure with a [session check](../CONTRIBUTING.md#check-an-openai-session). Verify audio, latency, and costs with permission before distribution. |
+| Speech quality | Two installed voices completed California poppy. The comparison panel covers ten names. | Repeat in installed browsers on two systems. Compare audible endings, stress, and start delay. |
 | Firefox signing | [Local preparation](../CONTRIBUTING.md#prepare-firefox-signing-files-locally) produces verified source and unsigned archives. | Get approval before external submission. |
 | E. Distribution | The release workflow checks the new build against the verified checksum list. Test results and open checks are documented. | Finish the release checks before creating a remote, pushing a tag, or publishing. |
 
@@ -99,7 +100,7 @@ A **reading** determines the words and stress guide. A **voice** determines how 
 - [x] **D2. Apply preferences at playback.** Wire the selected voice into [speech](../src/audio/speech.ts) and the source preference into [request selection](../src/main.ts). Keep the [resolver](../src/core/resolve.ts) independent of the browser. If a saved voice disappears, show the change and use Automatic. If no local voice exists, keep the hint and **Retry**.
 - [x] **D3. Save preferences locally.** Start with in-memory settings. For persistent extension settings, add the [storage permission](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage) and use [extension-local storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/local). Store a schema version, voice identifier, playback mode, and speed. Provide **Reset**. Keep userscript settings in memory for the current page and preserve `@grant none`.
 
-Keep browser storage access in `src/platform/`. Load settings when the page starts. If a click comes first, play with defaults immediately. Apply late settings to the next request. Never store browsing history, taxon names, or observation details.
+Keep browser storage access in `src/platform/`. Load settings when the page starts. If a click comes first, play with defaults immediately. Apply late settings to the next request. Never write browsing history, taxon names, or observation details to persistent extension storage.
 
 For any permission change, review the Firefox data declaration. Update the [privacy notice](../PRIVACY.md) and [manifest tests](../tests/build.test.ts).
 
@@ -112,6 +113,16 @@ For any permission change, review the Firefox data declaration. Update the [priv
 - [x] Keep the listening tool local. Restrict the userscript to browser voices. Update [privacy](../PRIVACY.md), permission checks, and Reset.
 - [x] Test permission changes during setup and playback. Bind the session code to the saved choice. Check the selected browser voice across tabs before speech starts.
 - [ ] Check real provider output with permission to send names and use a billed API account. Measure the first audio delay and compare the same names at both speeds. Repeat on a second system.
+
+## 0.6 — Compare voices and recover from playback failures
+
+- [x] Keep Local as the default. Keep Normal and Slow. Add a custom rate with keyboard control. Use the original speed on Retry.
+- [x] Add [ten scientific spellings](../src/core/samples.ts) to the panel. Record the engine, voice, requested speed, timing, and optional rating for each completed comparison. Keep experimental readings in the separate listening tool.
+- [x] Measure the playback start signal and the first OpenAI audio chunk separately. Detect missing start and end events. Offer manual Retry.
+- [x] Fade the audible edges of OpenAI audio and let playback finish before closing audio output. Check local endings with two installed voices.
+- [x] Add a local helper check and separate diagnostics for OpenAI session setup and one speech request. Omit raw provider errors and secrets.
+- [x] Make reuse optional. Limit the in-memory cache by pairing, exact request, time, count, and encoded size. Check consent before reuse. Exclude private tabs.
+- [ ] Verify real remote audio and compare the ten names on two systems. Check for unwanted text, wrong stress, pauses, and clipped endings. Record the requested rate, first audio, start delay, and any charge.
 
 ## Firefox installation that survives a restart
 

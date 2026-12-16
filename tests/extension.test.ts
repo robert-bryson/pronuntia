@@ -6,7 +6,7 @@ import { artifacts } from '../scripts/artifacts.ts'
 import { compile } from '../scripts/catalog.ts'
 import { installSpeech } from '../fixtures/speech.ts'
 import type { ExtensionAPI, SpeechChannel } from '../src/extension/api.ts'
-import { engineChoice, engineKey, choiceKey } from '../src/platform/preferences.ts'
+import { engineChoice, engineKey, choiceKey, reuseKey } from '../src/platform/preferences.ts'
 import { consentStore } from '../src/platform/consent.ts'
 import { proof } from '../src/audio/openai.ts'
 
@@ -14,7 +14,7 @@ const files = await artifacts(compile([]))
 type Browser = 'firefox' | 'chromium'
 const read = (file: string, target: Browser = 'firefox') => files.get(target + '/' + file)!.toString()
 const flush = () => new Promise<void>(resolve => setImmediate(resolve))
-const sender = { id: 'test', frameId: 0, url: 'https://www.inaturalist.org/taxa/48225' }
+const sender = { id: 'test', frameId: 0, url: 'https://www.inaturalist.org/taxa/48225', tab: { incognito: false } }
 const request = { text: 'Semele decisa', rate: 0.9, voice: 'marin' }
 
 function hook<T>() {
@@ -44,8 +44,10 @@ function fixture(socket?: typeof WebSocket, target: Browser = 'firefox') {
       local: {
         async get() { return saved },
         async set(data) {
+          const changes = Object.fromEntries(Object.entries(data).map(([key, newValue]) =>
+            [key, { oldValue: saved[key], newValue }]))
           Object.assign(saved, data)
-          if (engineKey in data) onChanged.listener({ [engineKey]: { newValue: data[engineKey] } })
+          onChanged.listener(changes)
         },
         onChanged: { ...onChanged, removeListener() {} }
       },
@@ -61,7 +63,7 @@ function fixture(socket?: typeof WebSocket, target: Browser = 'firefox') {
   }
   const host = target === 'firefox' ? { browser } : { chrome: browser }
   runInNewContext(read('background.js', target), {
-    ...host, AbortController, WebSocket: socket ?? UnexpectedSocket, crypto, TextEncoder, setTimeout, clearTimeout
+    ...host, AbortController, WebSocket: socket ?? UnexpectedSocket, crypto, TextEncoder, setTimeout, clearTimeout, atob
   })
   async function send(input: unknown, from = sender) {
     const replies: string[] = []
@@ -86,11 +88,13 @@ test('a pairing belongs to one saved choice and stays out of persistent storage'
   const { browser, saved, session } = fixture()
   const store = consentStore(browser.storage)
   let stops = 0
-  store.onLeaveOpenAI(() => stops++)
+  let clears = 0
+  store.onLeaveOpenAI(() => stops++, () => clears++)
   const initial = await store.selection()
   assert.equal(await store.commit(initial, 'openai'), false)
   assert.equal(await store.activePairing(), undefined)
   assert.ok(await store.commit(initial, 'openai', code))
+  assert.equal(clears, 1)
   assert.equal((await store.activePairing())?.code, code)
   assert.ok(!JSON.stringify(saved).includes(code))
   assert.equal(await store.commit(initial, 'remote'), false)
@@ -148,7 +152,7 @@ test('a failed pairing save removes its own code without erasing a newer pairing
 })
 
 // Hold the last step of a successful local handshake until the test releases it.
-function helper() {
+function helper(automatic = false) {
   let release!: (finish: () => Promise<void>) => void
   const ready = new Promise<() => Promise<void>>(resolve => { release = resolve })
   const spoken: unknown[] = []
@@ -162,18 +166,74 @@ function helper() {
       const value = JSON.parse(text)
       if (!value.challenge) {
         spoken.push(value)
-        queueMicrotask(() => this.onmessage({ data: JSON.stringify({ pcm: 'AQI=' }) }))
+        queueMicrotask(() => this.onmessage({ data: JSON.stringify({ pcm: 'AQIDBAUG' }) }))
         return
       }
-      release(async () => {
+      const finish = async () => {
         const signature = await proof(code, 'server:' + value.challenge)
         await this.onmessage({ data: signature })
         await flush()
-      })
+      }
+      if (automatic) void finish()
+      else release(finish)
     }
   }
   return { socket: Socket as unknown as typeof WebSocket, ready, spoken }
 }
+
+test('OpenAI reuse needs opt-in, the same text, rate, voice, session and current permission', async t => {
+  const peer = helper(true)
+  const f = fixture(peer.socket)
+  Object.assign(f.saved, engineChoice('openai'))
+  f.session['pronuntia.pairing'] = { id: f.saved[choiceKey], code }
+  f.state.allowed = true
+  const write = f.browser.storage.local.set
+  t.after(() => write(engineChoice('local')))
+  const play = (input = request, from = sender, reuseAudio = true) => new Promise<{ cached?: boolean; error?: string }>(resolve => {
+    const receive = hook<(message: unknown) => void>()
+    f.onConnect.listener({
+      name: 'pronuntia:openai', sender: from, onMessage: receive, onDisconnect: hook(),
+      disconnect() { assert.fail() }, postMessage(message) { resolve(message as { cached?: boolean }) }
+    })
+    receive.listener({ ...input, reuseAudio })
+  })
+  await play()
+  await play()
+  assert.equal(peer.spoken.length, 2)
+  await write({ [reuseKey]: true })
+  await play()
+  assert.equal((await play()).cached, true)
+  assert.equal(peer.spoken.length, 3)
+  await play({ ...request, rate: 1.17 })
+  await play({ ...request, text: 'Quercus' })
+  await play({ ...request, voice: 'cedar' })
+  await play(request, { ...sender, tab: { incognito: true } })
+  assert.equal(peer.spoken.length, 7)
+  f.state.allowed = false
+  assert.equal((await play()).error, 'consent')
+  f.state.allowed = true
+  await write({ [reuseKey]: false })
+  await write({ [reuseKey]: true })
+  assert.ok(!(await play()).cached)
+  await consentStore(f.browser.storage).commit(await consentStore(f.browser.storage).selection(), 'openai', code)
+  assert.ok(!(await play()).cached)
+  assert.equal(peer.spoken.length, 9)
+  // An unchecked box must take effect even if the storage write is still pending.
+  assert.ok(!(await play(request, sender, false)).cached)
+  assert.ok(peer.spoken.every(input => !Object.hasOwn(input as object, 'reuseAudio')))
+  // A preference change during the permission check invalidates this request's cache access.
+  const permission = f.browser.permissions.getAll
+  f.browser.permissions.getAll = async () => {
+    f.browser.permissions.getAll = permission
+    await write({ [reuseKey]: false })
+    await write({ [reuseKey]: true })
+    return permission()
+  }
+  assert.ok(!(await play()).cached)
+  assert.ok(!(await play()).cached)
+  await write(engineChoice('local'))
+  assert.equal((await play()).error, 'setup')
+})
 
 async function pairing(t: TestContext, target: Browser = 'firefox') {
   const peer = helper()
@@ -193,8 +253,45 @@ async function pairing(t: TestContext, target: Browser = 'firefox') {
     button.onclick!.call(button, { isTrusted: true } as PointerEvent)
     return peer.ready
   }
-  return { ...f, start, result, input, spoken: peer.spoken }
+  const check = w.document.querySelector<HTMLButtonElement>('#check')!
+  return { ...f, start, result, input, check, spoken: peer.spoken, ready: peer.ready }
 }
+
+test('check helper verifies the active pairing without sending speech or changing permissions', async t => {
+  const f = await pairing(t)
+  const check = async () => {
+    f.check.onclick!.call(f.check, { isTrusted: true } as PointerEvent)
+    await flush()
+  }
+  await check()
+  assert.match(f.result.textContent, /Pair the helper/)
+  const store = consentStore(f.browser.storage)
+  await store.commit(await store.selection(), 'openai', code)
+  f.state.allowed = false
+  await check()
+  assert.match(f.result.textContent, /permission/)
+  f.state.allowed = true
+  f.check.click()
+  assert.equal(f.check.disabled, false)
+  await check()
+  const finish = await f.ready
+  await finish()
+  assert.match(f.result.textContent, /helper is connected/)
+  assert.deepEqual(f.spoken, [])
+  assert.equal(f.state.requests, 0)
+})
+
+test('a delayed helper check cannot confirm a pairing removed in another tab', async t => {
+  const f = await pairing(t)
+  const store = consentStore(f.browser.storage)
+  await store.commit(await store.selection(), 'openai', code)
+  f.check.onclick!.call(f.check, { isTrusted: true } as PointerEvent)
+  const finish = await f.ready
+  await store.useLocal()
+  await finish()
+  assert.match(f.result.textContent, /changed/)
+  assert.deepEqual(f.spoken, [])
+})
 
 for (const target of ['firefox', 'chromium'] as const) {
   test(target + ' setup saves a matched pairing without sending speech', async t => {
@@ -269,7 +366,7 @@ for (const outcome of ['success', 'revoked', 'missed notification', 'reset'] as 
       assert.equal(f.saved[engineKey], 'local')
       assert.deepEqual(f.session, {})
     }
-    assert.deepEqual(structuredClone(replies), outcome === 'success' ? [{ pcm: 'AQI=' }] : [{ error: 'consent' }])
+    assert.deepEqual(structuredClone(replies), outcome === 'success' ? [{ pcm: 'AQIDBAUG' }] : [{ error: 'consent' }])
   })
 }
 

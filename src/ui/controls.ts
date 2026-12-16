@@ -1,5 +1,14 @@
+import type { State } from '../audio/controller.ts'
+
 export const panelId = 'pronuntia-panel'
 export const speakerSelector = 'button[data-pronuntia]'
+
+export function playbackTiming({ startMs, cached, firstAudioMs }: State) {
+  if (startMs === undefined) return ''
+  const start = 'Start ' + startMs + ' ms'
+  if (cached) return start + ' · Cached'
+  return firstAudioMs === undefined ? start : start + ' · First audio ' + firstAudioMs + ' ms'
+}
 
 export function element<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, text = '', className = '') {
   const el = document.createElement(tag)

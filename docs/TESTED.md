@@ -1,5 +1,23 @@
 # Pronuntia test log
 
+## 0.6.0 local preview
+
+December 16, 2026. Tests used macOS on Apple silicon, Node.js 24.22.3, and npm 11.21.3. The in-app browser ran local fixtures with the generated userscript and Firefox content script.
+
+| Check | Result |
+| --- | --- |
+| Local listening | On *Eschscholzia californica* at 0.90×, Samantha and Daniel finished with different readings of the genus. Neither sample had an obvious harsh final click in the captured output. The panel reported start signals after 3 ms and 4 ms. These are single observations. No pronunciation was approved. |
+| Comparison | A custom rate of 0.91× left the earlier 0.90× result unchanged. A simulated browser voice required opt-in. Reset restored Local, Normal, and zero results. Node tests exercised the ten spellings, interrupted trials, ratings, and the six-result limit per name. |
+| Simulated OpenAI | A test tone played through Web Audio. Reuse was off initially. With reuse enabled, a fresh result showed **Start 82 ms · First audio 39 ms**. Repeating it showed **Start 3 ms · Cached**. Turning reuse off caused a fresh request. These times describe the fixture. Escape restored focus to the poppy speaker. |
+| Live OpenAI attempts | Two separate terminal checks requested the California poppy test with Marin at 0.90×. Both reported `provider` without audio, after 1,360 ms and 1,077 ms. These are times to failure. Neither report identifies the cause, confirms a charge, or measures first audio. No additional paid retry ran. |
+| Reliability | Simulated tests covered missing callbacks, late replies, permission loss, helper pairing changes, invalid audio, provider errors, and cache eviction. The session-only test sent no speech text or generation request. |
+| Standalone helper | The release helper started in an empty directory, hid a test credential, and paired over loopback. This check made no provider request. |
+| Build | All 238 Node tests, catalog validation, TypeScript, and the listening build passed. Firefox lint reported zero errors, notices, or warnings. The rebuilt extension matched the unsigned XPI. Both checksum lists passed. Both npm audits reported zero vulnerabilities. |
+| 500-card fixture | After 100 replacements the browser reported 500 speakers, zero detached controls, zero full scans, and a 95th percentile of 0.20 ms per update. |
+| Playwright 1.65.2 | Blocked. Both Chromium and Firefox exited with `SIGABRT` at launch in the macOS sandbox. None of the five cases reached its assertions. They remain enabled in CI. |
+
+No 0.6.0 extension was installed on live iNaturalist. The [installed browser checks](#checks-before-a-public-release), audible Firefox endings, real remote playback, provider latency, and billing remain open. For diagnostics, check the local pairing first. A separate session check can test the OpenAI connection without requesting speech.
+
 ## 0.5.1 local preview
 
 December 15, 2026. Tests used macOS on Apple silicon, Node.js 24.22.3, and npm 11.21.3.
@@ -133,6 +151,7 @@ Run `npm run test:coverage` to repeat the Node tests with coverage. The 0.4.x ru
 | 0.4.2 | 175 | 100.00% | 100.00% | 100.00% |
 | 0.5.0 | 201 | 100.00% | 99.38% | 97.16% |
 | 0.5.1 | 223 | 100.00% | 100.00% | 100.00% |
+| 0.6.0 | 238 | 100.00% | 100.00% | 100.00% |
 
 Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. Since 0.5.0, this includes imports from `tools/openai/`. The set of measured files differs by version.
 
@@ -190,10 +209,11 @@ The in-app desktop browser tested the 320 px layout, changed labels, back naviga
 9. Check touch controls, narrow screens, and 200% zoom.
 10. Follow the original link. Check reload, Back, and Forward.
 11. Choose Local. Check for unexpected network requests. Disconnect after the page loads. Repeat playback offline.
-12. Check delayed voices, missing voices, and Retry. Listen for clicks at both speeds with at least two local voices.
+12. Check delayed voices, missing voices, and Retry. Compare two local voices with Normal, Slow, and Custom. Listen for clicks and missing syllables.
 13. Check both optional engines with test data. Test consent, cancellation, permission revocation, and Reset. Verify a missing helper cannot trigger a different provider.
-14. Restore the previous release. Verify that it works.
-15. Record each browser, operating system, and result.
+14. Check that reuse starts off. Enable it with simulated OpenAI audio. Repeat an identical sample, then change the rate. Only the identical request should show **Cached**. Check private tabs and a change in another tab.
+15. Restore the previous release. Verify that it works.
+16. Record each browser, operating system, and result.
 
 Edge, Identify, alternate Explore layouts, localized pages, and Firefox for Android still need separate checks. This preview has no signed store build.
 

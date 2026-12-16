@@ -1,4 +1,5 @@
-import { Controller, speechRate } from '../../src/audio/controller.ts'
+import { Controller } from '../../src/audio/controller.ts'
+import { speechRate } from '../../src/audio/rate.ts'
 import { speechPort, voiceId, voiceLabel } from '../../src/audio/speech.ts'
 import { safeReference } from '../../src/core/reference.ts'
 import { speechText } from '../../src/core/resolve.ts'
@@ -101,10 +102,10 @@ function resetPair(message = 'Choose a sample to begin.') {
 function play(side: Side) {
   renderVoice()
   const text = side === 'a' ? sample().spelling : speechText(proposal.value)
-  const slow = rate.value === 'slow'
-  active = { side, text, rate: speechRate(slow) }
+  const speed = rate.value === 'slow' ? 'slow' : 'normal'
+  active = { side, text, rate: speechRate(speed) }
   if (pair) delete pair[side]
-  controller.play({ text }, slow)
+  controller.play({ text }, speed)
 }
 
 const publishers = new Map([

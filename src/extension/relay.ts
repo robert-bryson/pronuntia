@@ -1,3 +1,4 @@
+import { providerError } from '../audio/errors.ts'
 import { maxBytes, proof, relayPort, type Request, type Reply } from '../audio/openai.ts'
 
 type Delivery = { request: Request; signal: AbortSignal; authorized(): Promise<boolean> }
@@ -46,8 +47,10 @@ export function relay(code: string, delivery: Delivery | null,
         } else if (stage === 'response') {
           if (data.length > maxBytes * 2) return fail()
           const result = JSON.parse(data)
-          if (typeof result.pcm === 'string') finish({ pcm: result.pcm })
-          else finish({ error: result.error === 'quota' ? 'quota' : 'provider' })
+          if (typeof result.pcm !== 'string') return finish({ error: providerError(result.error) })
+          const { pcm, firstAudioMs } = result
+          finish(Number.isInteger(firstAudioMs) && firstAudioMs >= 0 && firstAudioMs <= 20000
+            ? { pcm, firstAudioMs } : { pcm })
         }
       } catch { fail() }
     }

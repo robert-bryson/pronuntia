@@ -1,6 +1,7 @@
 import type { State } from '../audio/controller.ts'
+import { presets, speechRate, type Speed } from '../audio/rate.ts'
 import { practiceWords, type Decision, type Playback } from '../core/resolve.ts'
-import { button, element, icon, panelId } from './controls.ts'
+import { button, element, icon, panelId, playbackTiming } from './controls.ts'
 import { collapseEmptyBodyCarets, listenForEscape } from './keyboard.ts'
 import { createSettings, type Settings } from './settings.ts'
 import { engineNames } from '../platform/preferences.ts'
@@ -17,7 +18,7 @@ function reference(title: string, url: string) {
 type Actions = {
   settings: Settings
   canPlay(event: Event): boolean
-  play(item: Playback, slow: boolean): void
+  play(item: Playback, speed: Speed): void
   choose(variant: string, event: Event): void
   getSpeaker(): HTMLButtonElement | undefined
   close(restoreFocus: boolean): void
@@ -45,16 +46,18 @@ export function createPanel(actions: Actions) {
 
   let plan: Decision
   let last: Playback
-  let retryRequest: { item: Playback; slow: boolean } | undefined
-  let slow = false
+  let retryRequest: { item: Playback; speed: Speed } | undefined
+  let speed: Speed = 'normal'
   function play(item: Playback, event: Event, slower = false) {
     if (!actions.canPlay(event) || host.hidden) return
     last = item
-    slow = slower || actions.settings.store.value.speed === 'slow'
+    const selected = actions.settings.store.value.speed
+    speed = slower && speechRate(selected) > presets.slow ? 'slow' : selected
     for (const child of words.children) {
       child.toggleAttribute('data-current', child.textContent === item.label && item !== plan)
     }
-    actions.play(item, slow)
+    settings.comparison.begin(item, speed)
+    actions.play(item, speed)
   }
 
   const section = element('section')
@@ -79,7 +82,9 @@ export function createPanel(actions: Actions) {
   const slower = button('Slower', event => play(plan, event, true))
   slower.prepend(icon('slow'))
   const retry = button('Retry', event => {
-    if (retryRequest && actions.canPlay(event) && !host.hidden) actions.play(retryRequest.item, retryRequest.slow)
+    if (!retryRequest || !actions.canPlay(event) || host.hidden) return
+    settings.comparison.begin(retryRequest.item, retryRequest.speed)
+    actions.play(retryRequest.item, retryRequest.speed)
   })
   retry.hidden = true
   row.append(replay, slower, retry)
@@ -87,7 +92,7 @@ export function createPanel(actions: Actions) {
   const words = element('div', '', 'row')
   practice.append(element('div', 'Practice by word', 'caption'), words)
   const preview: Playback = { label: 'Voice preview', text: 'California poppy.', guided: false }
-  const settings = createSettings(actions.settings, event => play(preview, event))
+  const settings = createSettings(actions.settings, event => play(preview, event), play)
   section.append(title, variants, hint, status, settings.notice, links, row, practice, settings.details)
   shadow.append(element('style', panelStyles), header, section)
   document.body.append(host)
@@ -146,18 +151,20 @@ export function createPanel(actions: Actions) {
       if (keyboard) replay.focus({ preventScroll: true })
     },
     report(state: State) {
+      settings.comparison.report(state)
       const clip = state.source === 'recording' ? plan.reading?.clip : undefined
       const source = clip ? 'Recording' : last.guided ? 'Synthesized · reviewed guide (estimate)' : 'Synthesized estimate'
       const target = last === plan ? '' : last.label + ' · '
       const instruction = state.retry === 'ready' ? ' Choose Retry.' : ''
-      status.textContent = target + source + ' · ' + state.message + instruction
+      const timing = playbackTiming(state)
+      status.textContent = target + source + ' · ' + state.message + instruction + (timing ? ' · ' + timing : '')
       const currentHint = last === preview ? plan.hint : last.hint
       hint.textContent = currentHint ?? ''
       hint.hidden = !currentHint
       // A failed recording may have fallen back to blocked speech. Retry the
       // failed operation immediately, while the click still grants activation.
       const item = state.source === 'speech' && last.file ? { ...last, file: undefined } : last
-      retryRequest = state.retry === 'ready' ? { item, slow } : undefined
+      retryRequest = state.retry === 'ready' ? { item, speed } : undefined
       retry.hidden = state.retry === 'none'
       retry.disabled = state.retry === 'waiting'
       credit.hidden = !clip

@@ -88,7 +88,8 @@ test('settings persist across reloads and reset only the extension keys', async 
   assert.deepEqual(record, {
     pronuntiaPreferences: defaults, 'pronuntia.v1.voice': 'voice:2',
     'pronuntia.v1.playback': 'speech', 'pronuntia.v1.speed': 'slow',
-    'pronuntia.v1.engine': 'local', 'pronuntia.v1.remoteVoice': '', 'pronuntia.v1.openAIVoice': 'marin'
+    'pronuntia.v1.engine': 'local', 'pronuntia.v1.remoteVoice': '', 'pronuntia.v1.openAIVoice': 'marin',
+    'pronuntia.v1.reuseAudio': false
   })
   const reopened = preferences(f.area, () => {})
   await reopened.load()
@@ -142,6 +143,18 @@ test('a pending read cannot replace an early edit, and writes finish in order', 
   await Promise.all([loaded, reset])
   assert.deepEqual(writes, ['first', ''])
   assert.deepEqual(store.value, defaults)
+})
+
+test('custom speed and optional reuse survive a reload and Reset disables both', async () => {
+  const f = fixture({ ...chosen, reuseAudio: true })
+  const store = preferences(f.area, () => {})
+  await store.load()
+  assert.equal(store.value.reuseAudio, false)
+  await store.save({ speed: 1.17, reuseAudio: true })
+  assert.deepEqual(await f.reopen(), { ...chosen, speed: 1.17, reuseAudio: true })
+  for (const speed of [0.49, 1.51, 1.123, Infinity, NaN]) assert.equal(store.save({ speed }), undefined)
+  await store.save(defaults)
+  assert.deepEqual(await f.reopen(), defaults)
 })
 
 test('a speed edit during load preserves the stored voice and playback mode', async () => {

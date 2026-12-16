@@ -1,8 +1,11 @@
 import { openAIVoices } from '../audio/openai.ts'
+import { rateRange, speechRate } from '../audio/rate.ts'
 import { voiceId, type VoiceList } from '../audio/speech.ts'
 import { defaults, type Engine, type Preferences, type PreferenceStore } from '../platform/preferences.ts'
 import { button, element } from './controls.ts'
 import { renderVoices } from './voices.ts'
+import { createComparison } from './comparison.ts'
+import type { Playback } from '../core/resolve.ts'
 
 export type Settings = {
   store: PreferenceStore
@@ -11,7 +14,10 @@ export type Settings = {
   remoteAccess?: { firefox: boolean; open(): Promise<void> }
 }
 
-export function createSettings({ store, voices, recordings, remoteAccess }: Settings, preview: (event: MouseEvent) => void) {
+export function createSettings(settings: Settings, preview: (event: MouseEvent) => void,
+  compare: (item: Playback, event: MouseEvent) => void) {
+  const { store, voices, recordings, remoteAccess } = settings
+  const comparison = createComparison(settings, compare)
   const details = element('details')
   const notice = element('div', '', 'voice-notice')
   const message = element('div', '', 'settings-message')
@@ -27,6 +33,7 @@ export function createSettings({ store, voices, recordings, remoteAccess }: Sett
     feedback = ''
     pending = undefined
     store.save(changes)
+    return true
   }
 
   function field(title: string, options: Record<string, string> = {}) {
@@ -87,14 +94,41 @@ export function createSettings({ store, voices, recordings, remoteAccess }: Sett
   const aiVoice = remoteAccess ? field('OpenAI voice',
     Object.fromEntries(openAIVoices.map(id => [id, id[0]!.toUpperCase() + id.slice(1)]))) : null
   if (aiVoice) aiVoice.select.onchange = event => save(event, { openAIVoice: aiVoice.select.value })
-  const { select: speed } = field('Default speed', { normal: 'Normal', slow: 'Slow' })
-  speed.onchange = event => save(event, { speed: speed.value === 'slow' ? 'slow' : 'normal' })
+  const reuse = element('input')
+  reuse.type = 'checkbox'
+  const cache = element('label', '', 'reuse')
+  cache.append(reuse, 'Reuse OpenAI audio for up to 10 minutes')
+  cache.append(element('small', 'Keep up to 12 clips in memory across tabs. Turn off to clear.'))
+  reuse.onchange = event => save(event, { reuseAudio: reuse.checked })
+  if (remoteAccess) details.append(cache)
+  const { select: speed } = field('Default speed', { normal: 'Normal · 0.90×', slow: 'Slow · 0.62×', custom: 'Custom' })
+  const custom = element('label', 'Speech rate ')
+  const rateLabel = element('span')
+  const slider = element('input')
+  slider.type = 'range'
+  slider.min = String(rateRange.min)
+  slider.max = String(rateRange.max)
+  slider.step = String(rateRange.step)
+  slider.setAttribute('aria-label', 'Speech rate')
+  function labelRate() {
+    const text = slider.valueAsNumber.toFixed(2) + '×'
+    rateLabel.textContent = text
+    slider.setAttribute('aria-valuetext', text)
+  }
+  slider.oninput = labelRate
+  slider.onchange = event => save(event, { speed: slider.valueAsNumber })
+  custom.append(rateLabel, slider)
+  details.append(custom)
+  speed.onchange = event => save(event, { speed: speed.value === 'custom' ? slider.valueAsNumber :
+    speed.value === 'slow' ? 'slow' : 'normal' })
   const playback = recordings ? field('Playback', { recording: 'Prefer recording', speech: 'Speech only' }).select : null
   if (playback) playback.onchange = event => save(event, { playback: playback.value === 'speech' ? 'speech' : 'recording' })
   const row = element('div', '', 'row')
   const sample = button('Preview voice', preview)
-  row.append(sample, button('Reset', event => save(event, defaults)))
-  details.append(row, message)
+  row.append(sample, button('Reset', event => {
+    if (save(event, defaults)) comparison.clear()
+  }))
+  details.append(row, message, comparison.details)
 
   function render() {
     const list = voices()
@@ -130,9 +164,15 @@ export function createSettings({ store, voices, recordings, remoteAccess }: Sett
     if (aiVoice) {
       aiVoice.label.hidden = !ai || !!pending
       aiVoice.select.value = current.openAIVoice
+      cache.hidden = aiVoice.label.hidden
+      reuse.checked = current.reuseAudio
     }
     sample.disabled = !!pending
-    speed.value = current.speed
+    comparison.render(!!pending)
+    speed.value = typeof current.speed === 'number' ? 'custom' : current.speed
+    custom.hidden = speed.value !== 'custom'
+    slider.value = String(speechRate(current.speed))
+    labelRate()
     if (playback) playback.value = current.playback
     notice.hidden = !remote && !ai && !list.missing
     if (ai) {
@@ -151,5 +191,5 @@ export function createSettings({ store, voices, recordings, remoteAccess }: Sett
     if (!details.open) { pending = undefined; feedback = '' }
     render()
   }
-  return { details, notice, render }
+  return { details, notice, render, comparison }
 }

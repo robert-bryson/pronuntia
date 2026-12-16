@@ -1,4 +1,4 @@
-import { choiceKey, engineChoice, engineKey, type Engine, type StorageArea } from './preferences.ts'
+import { choiceKey, engineChoice, engineKey, reuseKey, type Engine, type StorageArea } from './preferences.ts'
 
 export type ConsentStorage = {
   local: StorageArea
@@ -7,14 +7,14 @@ export type ConsentStorage = {
 
 const pairingKey = 'pronuntia.pairing'
 type Pairing = { id: string; code: string }
-type Choice = { engine: unknown; id: unknown }
+type Choice = { engine: unknown; id: unknown; reuse: boolean }
 
 // The selection ID is public. Only privileged extension contexts can read
 // the matching secret. A partial write can never activate a new pairing.
 export function consentStore({ local, session }: ConsentStorage) {
   async function selection(): Promise<Choice> {
-    const raw = await local.get([engineKey, choiceKey])
-    return { engine: raw[engineKey], id: raw[choiceKey] }
+    const raw = await local.get([engineKey, choiceKey, reuseKey])
+    return { engine: raw[engineKey], id: raw[choiceKey], reuse: raw[reuseKey] === true }
   }
 
   async function pairing() {
@@ -24,7 +24,7 @@ export function consentStore({ local, session }: ConsentStorage) {
 
   async function activePairing() {
     const [choice, token] = await Promise.all([selection(), pairing()])
-    if (choice.engine === 'openai' && token && token.id === choice.id) return token
+    if (choice.engine === 'openai' && token && token.id === choice.id) return { ...token, reuse: choice.reuse }
   }
 
   async function forget() {
@@ -59,8 +59,15 @@ export function consentStore({ local, session }: ConsentStorage) {
     }
   }
 
-  function onLeaveOpenAI(stop: () => void) {
+  function onLeaveOpenAI(stop: () => void, clearCache?: () => void) {
     local.onChanged?.addListener(changes => {
+      for (const key of [reuseKey, choiceKey, engineKey]) {
+        const edit = changes[key] as { newValue?: unknown; oldValue?: unknown } | undefined
+        if (edit && edit.newValue !== edit.oldValue) {
+          clearCache?.()
+          break
+        }
+      }
       const change = changes[engineKey] as { newValue?: unknown; oldValue?: unknown } | undefined
       if (change && change.newValue !== 'openai' && change.newValue !== change.oldValue) {
         stop()

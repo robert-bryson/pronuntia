@@ -7,7 +7,7 @@ export function mediaPort(assetUrl: (path: string) => string): Port {
       const audio = new Audio(assetUrl(file))
       current = audio
       audio.playbackRate = rate
-      audio.onplaying = events.started
+      audio.onplaying = () => events.started()
       audio.onended = () => {
         if (current === audio) current = undefined
         events.ended()

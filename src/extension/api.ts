@@ -1,7 +1,7 @@
 import { consentStore, type ConsentStorage } from '../platform/consent.ts'
 
 type DataPermissions = { data_collection?: string[] }
-type Sender = { id?: string; url?: string; frameId?: number }
+type Sender = { id?: string; url?: string; frameId?: number; tab?: { incognito?: boolean } }
 export type SpeechChannel = {
   name: string
   sender?: Sender

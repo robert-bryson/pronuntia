@@ -26,7 +26,7 @@
 <main>
   <strong>Pronuntia · Voice and speed</strong>
   <h1>Choose a speech engine</h1>
-  <p>Local speech is the default. A remote provider receives the text you play. This can be a scientific name, a pronunciation guide, a practice word or the voice preview.</p>
+  <p>Local speech is the default. A remote provider receives the text you play. This can be a scientific name, a pronunciation guide, a practice word, a comparison sample or the voice preview.</p>
   <p id="firefox" hidden>Firefox calls this optional permission “Website content”. Choosing a remote engine opens a permission request if necessary.</p>
   <section>
     <h2>OpenAI</h2>
@@ -39,6 +39,8 @@
     <label for="code">Pairing code</label>
     <input id="code" type="password" autocomplete="one-time-code" spellcheck="false" required pattern="[A-Za-z0-9_\-]{24}" title="Enter the 24-character code from the helper.">
     <button id="pair" disabled>Pair and use OpenAI</button>
+    <button id="check" disabled aria-describedby="check-note">Check helper</button>
+    <p id="check-note">Check the local connection without sending speech or using your API balance.</p>
   </section>
   <section id="browser-remote" hidden>
     <h2>Remote browser voices</h2>

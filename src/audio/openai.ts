@@ -1,19 +1,20 @@
 import { validSpeechText } from '../core/resolve.ts'
-import { speechRate } from './controller.ts'
+import type { ProviderError } from './errors.ts'
+import { validRate } from './rate.ts'
 
 // The extension can request speech only from the user's paired loopback helper.
 export const relayPort = 39761
 export const sampleRate = 24000
 export const maxBytes = sampleRate * 2 * 20
 export const openAIVoices = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse']
-export type Request = { text: string; voice: string; rate: ReturnType<typeof speechRate> }
-export type Reply = { pcm: string } | { error: 'setup' | 'provider' | 'quota' | 'consent' }
+export type Request = { text: string; voice: string; rate: number }
+export type Reply = { pcm: string; firstAudioMs?: number; tokens?: number; cached?: boolean } |
+  { error: 'setup' | 'consent' | ProviderError; field?: string; stage?: string; httpStatus?: number }
 
 export function validRequest(value: unknown): value is Request {
   if (!value || typeof value !== 'object') return false
   const { text, voice, rate } = value as Partial<Request>
-  return validSpeechText(text) && typeof voice === 'string' && openAIVoices.includes(voice) &&
-    (rate === speechRate(false) || rate === speechRate(true))
+  return validSpeechText(text) && typeof voice === 'string' && openAIVoices.includes(voice) && validRate(rate)
 }
 
 // Both peers prove possession of the pairing code before the helper sees any text.

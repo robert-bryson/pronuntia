@@ -522,6 +522,115 @@ test('Retry shows a silent voice fallback and preserves the failed speed', t => 
   assert.equal(p.panel().querySelector<HTMLElement>('.voice-notice')!.hidden, false)
 })
 
+test('a comparison plays all ten spellings one at a time and limits results to six per name', t => {
+  const p = page(t)
+  p.speakers()[0]!.click()
+  const names = p.panel().querySelector<HTMLSelectElement>('select[aria-label="Sample name"]')!
+  const results = () => [...p.panel().querySelectorAll('.comparisons li')]
+  const choose = (index: number) => {
+    names.selectedIndex = index
+    names.dispatchEvent(new p.win.Event('change'))
+  }
+  const play = () => {
+    p.button('Play sample').click()
+    p.plays.at(-1)!.onend!(new p.win.Event('end') as SpeechSynthesisEvent)
+  }
+  assert.equal(names.options.length, 10)
+  for (let i = 0; i < names.options.length; i++) {
+    choose(i)
+    assert.equal(p.plays.length, i + 1)
+    play()
+    assert.equal(p.plays.at(-1)?.text, names.value.replace(' var. ', ' ').replace('×', 'cross'))
+    assert.equal(results().length, 1)
+  }
+  const first = results()[0]!
+  const rating = first.querySelector('select')!
+  rating.value = 'Clipped ending'
+  choose(0)
+  choose(9)
+  assert.equal(results()[0]!.querySelector('select')!.value, 'Clipped ending')
+  for (let i = 0; i < 6; i++) play()
+  assert.equal(results().length, 6)
+  assert.ok(!results().includes(first))
+  choose(0)
+  assert.equal(results().length, 1)
+  p.button('Reset').click()
+  assert.equal(results().length, 0)
+  choose(9)
+  assert.equal(results().length, 0)
+})
+
+test('comparison keeps completed results with the requested voice and speed', t => {
+  const p = page(t)
+  p.voices.splice(0, 1, us, gb)
+  p.speakers()[0]!.click()
+  const field = (name: string) => p.panel().querySelector<HTMLSelectElement>('select[aria-label="' + name + '"]')!
+  const change = (name: string, value: string) => {
+    const select = field(name)
+    select.value = value
+    select.dispatchEvent(new p.win.Event('change'))
+  }
+  const results = () => [...p.panel().querySelectorAll('.comparisons li')]
+  assert.equal(field('Sample name').options.length, 10)
+  assert.equal(p.plays.length, 1)
+  p.button('Play sample').click()
+  assert.equal(p.plays.at(-1)?.text, 'Eschscholzia californica')
+  change('Local English voice', 'gb')
+  change('Default speed', 'slow')
+  p.plays.at(-1)!.onend!(new p.win.Event('end') as SpeechSynthesisEvent)
+  assert.equal(results().length, 1)
+  assert.match(results()[0]!.textContent, /Sam.*0\.90×.*ms/)
+  p.button('Play sample').click()
+  p.plays.at(-1)!.onerror!({ error: 'synthesis-failed' } as SpeechSynthesisErrorEvent)
+  assert.equal(results().length, 1)
+  p.button('Retry').click()
+  p.plays.at(-1)!.onend!(new p.win.Event('end') as SpeechSynthesisEvent)
+  assert.equal(results().length, 2)
+  assert.ok(results()[0]!.textContent.includes(gb.name!))
+  assert.match(results()[0]!.textContent, /0\.62×/)
+  change('Sample name', 'Quercus × alvordiana')
+  assert.equal(results().length, 0)
+  p.button('Play sample').click()
+  assert.equal(p.plays.at(-1)?.text, 'Quercus cross alvordiana')
+  p.button('Replay').click()
+  assert.equal(p.plays.at(-1)?.text, 'Quercus agrifolia')
+  change('Sample name', 'Eschscholzia californica')
+  assert.equal(results().length, 2)
+  p.button('Clear results').click()
+  assert.equal(results().length, 0)
+})
+
+test('custom speed applies to the next request and Retry keeps the speed used at the failure', t => {
+  const p = page(t)
+  p.speakers()[0]!.click()
+  const select = p.panel().querySelector<HTMLSelectElement>('[aria-label="Default speed"]')!
+  select.value = 'custom'
+  select.dispatchEvent(new p.win.Event('change'))
+  const slider = p.panel().querySelector<HTMLInputElement>('input[type="range"]')!
+  assert.ok(slider)
+  const setRate = (rate: string) => {
+    slider.value = rate
+    slider.dispatchEvent(new p.win.Event('input'))
+    slider.dispatchEvent(new p.win.Event('change'))
+  }
+  setRate('1.12')
+  assert.equal(p.plays.length, 1)
+  p.button('agrifolia').click()
+  assert.equal(p.plays.at(-1)?.rate, 1.12)
+  p.plays.at(-1)!.onerror!({ error: 'not-allowed' } as SpeechSynthesisErrorEvent)
+  setRate('0.55')
+  p.button('Retry').click()
+  assert.equal(p.plays.at(-1)?.rate, 1.12)
+  assert.equal(p.plays.at(-1)?.text, 'agrifolia')
+  p.button('Slower').click()
+  assert.ok(p.plays.at(-1)!.rate <= 0.55)
+  p.button('Preview voice').click()
+  assert.equal(p.plays.at(-1)?.rate, 0.55)
+  p.button('Reset').click()
+  assert.equal(select.value, 'normal')
+  assert.ok(slider.closest('label')?.hidden)
+})
+
 test('the userscript retains page settings when restored from the back-forward cache', t => {
   const p = page(t)
   p.speakers()[0]!.click()

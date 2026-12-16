@@ -214,6 +214,7 @@ async function installBrowserSpeech(page: Page) {
           item.onerror?.({ error: 'synthesis-failed' } as SpeechSynthesisErrorEvent)
           return
         }
+        item.onstart?.(new Event('start') as SpeechSynthesisEvent)
         item.onend?.(new Event('end') as SpeechSynthesisEvent)
       },
       cancel() {}
@@ -293,10 +294,23 @@ test('browser voices require an explicit opt-in and Reset goes back to local spe
   await retry.click()
   assert.equal(await page.locator('body').getAttribute('data-spoken'), draft.name)
   assert.equal(await requests(), 'local/0.9 cloud/0.9 cloud/0.62 cloud/0.62 ')
+  await panel.getByText('Compare voices', { exact: true }).click()
+  const playSample = panel.getByRole('button', { name: 'Play sample' })
+  await playSample.evaluate(control => (control as HTMLElement).click())
+  assert.equal(await requests(), 'local/0.9 cloud/0.9 cloud/0.62 cloud/0.62 ')
+  const speed = panel.getByRole('combobox', { name: 'Default speed' })
+  await speed.press('c')
+  await speed.press('Tab')
+  await panel.getByRole('slider', { name: 'Speech rate' }).press('ArrowRight')
+  await playSample.click()
+  const result = panel.getByRole('listitem')
+  assert.match(await result.innerText(), /Remote · Online.*0\.91×/)
+  assert.match(await result.innerText(), /Start \d+ ms/)
   await panel.getByRole('button', { name: 'Reset' }).click()
   assert.equal(await engine.inputValue(), 'local')
+  assert.equal(await result.count(), 0)
   await panel.getByRole('button', { name: 'Replay' }).click()
-  assert.equal(await requests(), 'local/0.9 cloud/0.9 cloud/0.62 cloud/0.62 local/0.9 ')
+  assert.equal(await requests(), 'local/0.9 cloud/0.9 cloud/0.62 cloud/0.62 cloud/0.91 local/0.9 ')
   assert.deepEqual(errors, [])
 })
 

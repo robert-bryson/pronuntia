@@ -21,9 +21,9 @@ Pronuntia has no analytics, remote code, hosted service, or iNaturalist API requ
 | Remote browser voices | The browser sends the speech text to its voice provider. Only English voices with `localService` set to false qualify. The provider and its data practices depend on your browser and voice. |
 | OpenAI | A separate helper on your device sends the speech text, voice, speed, and fixed pronunciation instructions to the [OpenAI Realtime API](https://developers.openai.com/api/docs/guides/realtime/) over an encrypted connection. OpenAI authenticates the request with your key and generates audio with AI. API charges and [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data/) apply. |
 
-The speech text can be a displayed scientific name, a reviewed pronunciation, a word, or the fixed preview “California poppy.” A name can reveal your interest in a species. Avoid remote speech for names you want to keep private. Pronuntia excludes the page URL, location, observation ID, photos, and iNaturalist account details from speech requests. An online provider can receive connection information such as your IP address.
+The speech text can be a displayed scientific name, a comparison sample, a reviewed pronunciation, a word, or the fixed preview “California poppy.” A name can reveal your interest in a species. Avoid remote speech for names you want to keep private. Pronuntia excludes the page URL, location, observation ID, photos, and iNaturalist account details from speech requests. An online provider can receive connection information such as your IP address.
 
-Selecting an engine or pairing the helper sends no speech request. Once you opt in, a speaker click, Replay, Slower, Retry, a reading change, word practice, or a voice preview can use that engine. A failed packaged recording can also use the selected speech engine for that request. There are no recordings in this build.
+Selecting an engine, pairing the helper, and using **Check helper** send no speech request. Once you opt in, a speaker click, Replay, Slower, Retry, Play sample, a reading change, word practice, or a voice preview can use that engine. A failed packaged recording can also use the selected speech engine for that request. There are no recordings in this build.
 
 ## Consent and cancellation
 
@@ -45,14 +45,24 @@ The helper listens on `127.0.0.1:39761` on your computer. The extension connects
 
 Enter the temporary code only on the extension's setup page. The extension keeps the code in [session storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/session), outside the page and content script. Switching away from OpenAI or selecting Reset clears the pairing. A browser restart or extension reload also ends the session. Each helper restart creates a new code.
 
+## Optional OpenAI audio reuse
+
+**Reuse OpenAI audio** is off by default. When enabled, the extension can keep the speech text, voice, speed, pairing identifier, and generated audio in memory. Other regular iNaturalist tabs with the same pairing can reuse an exact match. The extension checks the pairing and permission before each replay. Private tabs and tabs with unknown privacy status skip the cache. Browser voices never use it.
+
+The limit is 12 clips and 4 MiB of encoded audio. The extension removes the least recently used clips first. Each clip expires 10 minutes after creation. A replay does not extend that time. The browser can stop the background script and clear the clips sooner.
+
+Turn reuse off to clear the clips. Changing engines, pairing again, selecting **Reset**, or revoking the Firefox permission also clears them. The reuse preference persists across engine changes. If the browser cannot save a change, check the setting after reloading. A cache miss can start a new paid request.
+
 ## Settings and trials
 
-The extensions use [local extension storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/local) for the settings format, engine, voice choices, playback mode, and speed. Each engine selection or Reset also saves a new random identifier. Only a session code with that identifier can activate OpenAI. The identifier alone cannot authorize speech.
+The extensions use [local extension storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/local) for the settings format, engine, voice choices, playback mode, speed, and reuse preference. Each engine selection or Reset also saves a new random identifier. Only a session code with that identifier can activate OpenAI. The identifier alone cannot authorize speech.
 
-The extensions do not sync settings between devices or save taxon names, page URLs, audio, or playback history. **Reset** restores the defaults.
+Pronuntia does not sync settings between devices or write names, URLs, audio, or playback history to extension storage. **Compare voices** shows up to six completed results per sample with voice, rate, start delay, cache status, and any rating you select. These results stay in the panel on this page. **Clear results**, **Reset**, or a reload clears them. **Reset** also restores the defaults.
 
 The userscript supports only browser voices. Its settings and consent last for the current page. Back can restore a cached page and its choices. Reload to clear them.
 
 The separate listening tool uses local voices. It keeps trials in memory until you reload or close the page. **Export JSON** saves the system description, voice, identifier, speed, speech text, reference URL, verdict, and notes to a local file. Check that file before sharing it.
+
+The source project includes two separate terminal checks. Both contact OpenAI and write a diagnostic report under `local/`. The session check sends no name and requests no audio. The speech check sends the California poppy sample and saves a WAV file on success. Delete the output folder when you finish. The extension and regular helper never run these checks.
 
 A guide or recording credit opens in a new tab only when selected. Links use `noopener noreferrer`. Sites, browsers, voice providers, and userscript managers have their own privacy practices.

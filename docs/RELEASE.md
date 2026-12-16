@@ -1,15 +1,16 @@
-# Pronuntia 0.5.1
+# Pronuntia 0.6.0
 
 Pronuntia adds a speaker to scientific names on iNaturalist. **Local speech remains the default.** Pronunciations are estimates. There are no approved guides or recordings in this release.
 
-## Changes in 0.5.1
+## Changes in 0.6.0
 
-- A change to **Local**, **Reset**, or the Firefox permission stops a pending OpenAI request. Setup checks for changes in other tabs before it saves a choice.
-- A failed OpenAI setup cannot activate the new code. The helper displays pairing codes only in a terminal.
-- The extensions check the saved remote browser voice before playback. If the voice disappears, choose a different voice or Local.
-- If you play a name before settings load, Local finishes the request. **Retry** keeps the failed text and speed.
+- Under **Voice and speed**, choose **Default speed → Custom** for 0.50× to 1.50×. Normal is 0.90×. Slow is 0.62×. **Slower** keeps a lower rate if you selected one.
+- Open **Compare voices**. Choose one of ten scientific names. Select **Play sample** and rate the result. Change a voice or speed and play it again. The last six results per name stay on this page. **Clear results** removes them.
+- **Start** shows the delay to the playback start signal. **First audio** shows when the OpenAI helper first received audio. The extension waits for a complete clip before it plays it.
+- The extension fades the start and end of OpenAI audio and adds a short silence at the end. The browser controls the sound of its own voices.
+- If playback starts but fails to finish within 90 seconds, select **Retry** to repeat the same text and speed. Check any error message first. Each new OpenAI request can incur a charge.
 
-Read `PRIVACY.md` before you enable remote speech. The [test log](TESTED.md) lists local checks for this build and the earlier Firefox test on the live site. Tests used simulated provider responses.
+Read `PRIVACY.md` before you enable remote speech. Tests used local voices and simulated provider responses. Two live OpenAI checks returned no audio. See the [test log](TESTED.md) for the limits of this preview.
 
 ## Check the files
 
@@ -22,14 +23,14 @@ Keep the previous release in a separate folder. On macOS, run `shasum -a 256 -c 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. If you rebuilt the installed folder, select **Reload** on the Pronuntia card. Go to step 5.
 3. If a previous temporary XPI is active, select **Remove** on its card.
-4. Select **Load Temporary Add-on…**. Choose `pronuntia-0.5.1-firefox.xpi` or `dist/firefox/manifest.json`.
+4. Select **Load Temporary Add-on…**. Choose `pronuntia-0.6.0-firefox.xpi` or `dist/firefox/manifest.json`.
 5. Reload your iNaturalist tabs. Check the engine under **Voice and speed**.
 
 The XPI is unsigned. Firefox removes [temporary extensions](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) on restart. Select **Remove** on the debugging page to remove it sooner.
 
 ### Chrome or Edge
 
-1. Extract `pronuntia-0.5.1-chromium.zip` to a permanent folder.
+1. Extract `pronuntia-0.6.0-chromium.zip` to a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions`.
 3. Enable **Developer mode**. For an update in the same folder, select **Reload** on the extension card. For a new installation, select **Load unpacked** and choose the folder containing `manifest.json`.
 4. Reload your iNaturalist tabs.
@@ -59,7 +60,9 @@ Open **Voice and speed → Speech engine**. The extensions remember your engine 
 4. Select **Pair and use OpenAI**. After confirmation, return to iNaturalist, choose a voice, and select **Replay**.
 5. Select **Local** to stop using remote speech. **Reset** also restores the default voices and speed. Press **Ctrl+C** in the terminal to stop the helper.
 
-Pair again after a browser or helper restart, an extension reload, or a switch away from OpenAI. If another tab changed the engine during setup, check the current choice before you try again.
+Use the helper from this release. Pair again after a browser or helper restart, an extension reload, or a switch away from OpenAI. **Check helper** verifies the local pairing without contacting OpenAI. It cannot verify the key, account balance, or model access.
+
+**Reuse OpenAI audio** is optional and off by default. It keeps up to 12 clips or 4 MiB of encoded audio in memory for up to 10 minutes. A **Cached** result avoids a new provider request. Turn reuse off to clear the clips. **Reset** also clears the pairing and comparison results on this page.
 
 ## Restore a previous version
 

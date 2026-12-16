@@ -191,7 +191,7 @@ for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.
     speed.dispatchEvent(new w.Event('change'))
     await Promise.resolve()
     const keys = ['pronuntiaPreferences', 'pronuntia.v1.voice', 'pronuntia.v1.playback', 'pronuntia.v1.speed',
-      'pronuntia.v1.engine', 'pronuntia.v1.remoteVoice', 'pronuntia.v1.openAIVoice']
+      'pronuntia.v1.engine', 'pronuntia.v1.remoteVoice', 'pronuntia.v1.openAIVoice', 'pronuntia.v1.reuseAudio']
     assert.deepEqual(calls, extension ? keys : [], 'page events must never write extension settings')
     assert.equal(speed.value, extension ? 'slow' : 'normal')
   })

@@ -26,13 +26,13 @@ function mount(previous?: Readonly<Preferences>) {
   }
   const local = browserSpeech('local')
   const remote = browserSpeech('remote')
-  const openai = remoteAccess?.openai(() => store.value.openAIVoice)
+  const openai = remoteAccess?.openai(() => store.value)
   const canPlay = (event: Event) => event.isTrusted || engine === 'local'
   const panel = createPanel({
     settings: { store, voices: () => (engine === 'remote' ? remote : local).voices(), recordings: !!media, remoteAccess },
     canPlay,
     getSpeaker: () => active?.control,
-    play(item, slow) {
+    play(item, speed) {
       panel.updateSettings()
       // A React update can land between the last animation frame and a click.
       if (active) observer.refresh(active.label)
@@ -43,7 +43,7 @@ function mount(previous?: Readonly<Preferences>) {
       if (!selected) return
       if (controller !== selected) controller.stop()
       controller = selected
-      controller.play(store.value.playback === 'speech' ? { text: item.text } : item, slow)
+      controller.play(store.value.playback === 'speech' ? { text: item.text } : item, speed)
     },
     choose(variant, event) {
       if (!active) return

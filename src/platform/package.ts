@@ -2,7 +2,7 @@ import type { Catalog } from '../core/resolve.ts'
 import { mediaPort } from '../audio/media.ts'
 import { openAIPort } from '../audio/pcm.ts'
 import type { SpeechChannel } from '../extension/api.ts'
-import type { StorageArea } from './preferences.ts'
+import type { Preferences, StorageArea } from './preferences.ts'
 
 declare const __CATALOG__: Catalog
 declare const __HAS_MEDIA__: boolean
@@ -35,6 +35,7 @@ export const remoteAccess = __EXTENSION__ ? {
     if (await runtime().sendMessage('pronuntia:open-consent') !== true) throw Error('Settings unavailable')
   },
   async allowed() { return !__FIREFOX__ || await runtime().sendMessage('pronuntia:check-consent') === true },
-  openai: (voice: () => string) => openAIPort(() => runtime().connect({ name: 'pronuntia:openai' }), voice)
+  openai: (preferences: () => Readonly<Preferences>) =>
+    openAIPort(() => runtime().connect({ name: 'pronuntia:openai' }), preferences)
 } : undefined
 export const media = __HAS_MEDIA__ ? mediaPort(file => chrome.runtime.getURL(file)) : null

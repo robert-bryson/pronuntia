@@ -1,6 +1,6 @@
 {
   "name": "pronuntia",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "license": "MIT",
   "description": "Listen to scientific names on iNaturalist. Use local English voices by default or opt in to remote speech.",
@@ -19,6 +19,8 @@
     "lint:firefox": "web-ext lint --source-dir dist/firefox --artifacts-dir dist/web-ext --warnings-as-errors",
     "test:browser": "npm run build && node --test tests/browser.ts",
     "package": "npm run typecheck && npm run build && npm run lint:firefox && node scripts/package.ts",
+    "check:connection": "node scripts/check-connection.ts",
+    "check:openai": "node scripts/check-openai.ts",
     "openai": "node tools/openai/main.ts"
   },
   "devDependencies": {

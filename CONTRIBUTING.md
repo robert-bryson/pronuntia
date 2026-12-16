@@ -97,7 +97,9 @@ Start with saved 0.4.0 settings. Change one setting before loading finishes. Con
 
 Versions from 0.4.1 read the 0.4.0 object for settings that have no separate key. The old object never grants remote consent. If you return to 0.4.0, check your settings. That version cannot read the separate keys.
 
-Write only the fields that changed. Each explicit engine choice and Reset also gets a fresh identifier. Keep stored choices and session codes in [the platform layer](src/platform/consent.ts). Reset restores Local, all three voice choices, playback mode, and speed. It clears the pairing.
+Write only the fields that changed. Each explicit engine choice and Reset also gets a fresh identifier. Keep stored choices and session codes in [the platform layer](src/platform/consent.ts). Reset restores Local, all three voice choices, playback mode, speed, and audio reuse. It clears the pairing, cached clips, and comparisons on the current page.
+
+Test 0.50×, 0.62×, 0.90×, and 1.50× with **Compare voices**. Change the rate during playback. The completed row must keep its original voice and rate. Interrupt a sample. Check that it adds no row. Fail a word, change the rate, and select **Retry**. The request must keep the failed word and rate.
 
 ### Test remote speech without a paid request
 
@@ -110,6 +112,17 @@ Run `node --test tests/audio.test.ts tests/preferences.test.ts tests/extension.t
 - Fail a save after the session write. Check that the code cannot start speech. Change only the remote browser voice in another tab. Check that an unavailable voice does not use a different provider.
 - Keep test keys and pairing codes synthetic. Avoid real provider calls in CI. Check the helper's origin, challenge, cancellation, and response limits. Do not record keys, codes, or speech text in logs.
 - Keep the standalone helper outside both extensions, the userscript, and Firefox signing files. Run `node pronuntia-openai.mjs` in a terminal in a clean folder. Check that it starts without project dependencies. Redirected output must stop the helper before it shows a code.
+- Test audio reuse with simulated clips. Vary text, voice, rate, pairing, permission, and private browsing status. Disable reuse during a pending check. The old request must never refill the cache. Test the 12-clip, 4 MiB, and 10-minute limits.
+
+### Check an OpenAI session
+
+The commands below are optional. Run them from the source folder in an interactive terminal. Keep them out of CI. Enter a key at the hidden prompt or use an existing `OPENAI_API_KEY`. Never share the key or pairing code.
+
+1. For a local pairing check, use **OpenAI setup → Check helper** in the extension. This check sends no request to OpenAI.
+2. To test the provider connection, run `npm run check:connection`. It opens a [Realtime session](https://developers.openai.com/api/reference/resources/realtime/client-events) with Marin at 0.90×. It sends no name and requests no audio. Check `local/connection-check-*/report.json` for the result.
+3. Only if you agree to an API charge, run `npm run check:openai`. It requests *Eschscholzia californica* once with Marin at 0.90×. It has no automatic retry. Check `local/openai-check-*/report.json`. On success, listen to the AI-generated `poppy.wav` in that folder.
+
+The speech report includes elapsed time and, when available, time to the first audio chunk, playback duration, and token count. It cannot confirm billing. On failure, check the error category, stage, HTTP status, and field when present. The commands omit raw provider messages. Keep the ignored `local/` files out of commits and release packages.
 
 ## Prepare a release
 

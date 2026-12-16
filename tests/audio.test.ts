@@ -48,12 +48,54 @@ function fixture() {
   }
 }
 
+test('start delay uses the first start signal, survives completion and never carries to a new request', t => {
+  const f = fixture()
+  let clock = 50
+  t.mock.method(performance, 'now', () => clock)
+  f.controller.play({ text: 'Poppy' })
+  clock = 406.8
+  f.speech[0]!.events.started({ firstAudioMs: 236 })
+  assert.equal(f.states.at(-1)?.startMs, 357)
+  clock = 1234
+  f.speech[0]!.events.started()
+  f.speech[0]!.events.ended()
+  assert.equal(f.states.at(-1)?.startMs, 357)
+  assert.equal(f.states.at(-1)?.firstAudioMs, 236)
+  f.controller.play({ text: 'Poppy' })
+  f.speech[1]!.events.started({ cached: true })
+  f.speech[1]!.events.ended()
+  assert.equal(f.states.at(-1)?.startMs, 0)
+  assert.equal(f.states.at(-1)?.cached, true)
+  assert.equal(f.states.at(-1)?.firstAudioMs, undefined)
+  f.controller.play({ text: 'Sage' })
+  f.speech[2]!.events.ended()
+  assert.equal(f.states.at(-1)?.startMs, undefined)
+})
+
+test('a missing end event enables manual Retry and never starts a second request', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const file of [undefined, 'clip.wav']) {
+    const f = fixture()
+    f.controller.play({ text: 'Poppy', file })
+    const events = (file ? f.media : f.speech)[0]!.events
+    events.started()
+    t.mock.timers.tick(90000)
+    const failure = f.states.at(-1)!
+    assert.equal(failure.retry, 'ready')
+    assert.match(failure.message, /did not finish/)
+    assert.equal(f.cancelled + f.paused, 1)
+    assert.equal(f.media.length + f.speech.length, 1)
+    events.ended()
+    assert.equal(f.states.at(-1), failure)
+  }
+})
+
 test('only the newest request owns callbacks, cancellation and timeout', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const f = fixture()
   f.controller.stop()
   assert.equal(f.cancelled, 0)
-  f.controller.play({ text: 'Quercus agrifolia' }, true)
+  f.controller.play({ text: 'Quercus agrifolia' }, 'slow')
   assert.equal(f.speech[0]?.rate, 0.62)
   f.speech[0]!.events.started()
   assert.equal(f.states.at(-1)?.message, 'Playing slowly')
@@ -105,6 +147,21 @@ test('voice selection waits and never hands speech to a remote or non-English vo
   s.start('Rosa', 0.9, events)
   assert.equal(utterances.length, 2)
   s.dispose()
+})
+
+test('a custom rate survives a recording fallback and the start measurement includes the first attempt', t => {
+  let time = 0
+  t.mock.method(performance, 'now', () => time)
+  const f = fixture()
+  f.controller.play({ text: 'Rosa', file: 'rosa.wav' }, 1.17)
+  assert.equal(f.media[0]!.rate, 1.17)
+  time = 250
+  f.media[0]!.events.failed('error')
+  assert.equal(f.speech[0]!.rate, 1.17)
+  time = 268
+  f.speech[0]!.events.started()
+  f.speech[0]!.events.ended()
+  assert.equal(f.states.at(-1)?.startMs, 268)
 })
 
 test('a late voice enables retry without unsolicited playback', () => {
@@ -261,7 +318,7 @@ for (const reason of ['timeout', 'error', 'blocked'] as const) {
   test('recording ' + reason + ' respects activation and falls back at most once', t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
     const f = fixture()
-    f.controller.play({ text: 'Rosa', file: 'audio/rose.wav' }, true)
+    f.controller.play({ text: 'Rosa', file: 'audio/rose.wav' }, 'slow')
     const clip = f.media[0]!
     assert.equal(clip.rate, 0.75)
     if (reason === 'timeout') t.mock.timers.tick(4500)
@@ -378,7 +435,7 @@ test('browser engines separate shared IDs, filter unknown flags, and recheck per
   const f = remoteSpeech(async () => authorized)
   assert.deepEqual(f.speech.voices().choices, [f.chosen, f.other])
   assert.equal(f.speech.voices().automatic, f.other)
-  f.controller.play({ text: 'Semele decisa' }, true)
+  f.controller.play({ text: 'Semele decisa' }, 'slow')
   await Promise.resolve()
   assert.equal(f.plays[0]?.voice, f.chosen)
   assert.equal(f.plays[0]?.text, 'Semele decisa')
