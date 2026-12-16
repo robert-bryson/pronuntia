@@ -1,4 +1,5 @@
-import type { SpeechPort } from './controller.ts'
+import type { Callbacks, SpeechPort } from './controller.ts'
+import type { Engine } from '../platform/preferences.ts'
 
 export function voiceId(voice: SpeechSynthesisVoice) {
   return voice.voiceURI || JSON.stringify([voice.name, voice.lang])
@@ -8,47 +9,51 @@ export function voiceLabel(voice: SpeechSynthesisVoice) {
   return voice.name ? voice.name + ' (' + voice.lang + ')' : voice.lang
 }
 
+export function englishVoices(api?: SpeechSynthesis) {
+  let voices: SpeechSynthesisVoice[]
+  try { voices = api?.getVoices() ?? [] } catch { voices = [] }
+  const english = voices.filter(v => /^en(?:[-_]|$)/i.test(v.lang))
+  return { english, empty: !voices.length, hasRemote: english.some(v => v.localService === false) }
+}
+
+type VoiceChoice = { engine: Exclude<Engine, 'openai'>; id: string }
 export type VoiceList = {
-  local: SpeechSynthesisVoice[]
+  engine: VoiceChoice['engine']
+  choices: SpeechSynthesisVoice[]
+  hasRemote: boolean
   automatic?: SpeechSynthesisVoice
   selected?: SpeechSynthesisVoice
   missing: boolean
 }
 
-export function speechPort(win: Window & typeof globalThis, changed = () => {}, preference = () => ''):
+export function speechPort(win: Window & typeof globalThis, changed = () => {},
+  preference: () => VoiceChoice = () => ({ engine: 'local', id: '' }),
+  authorizeRemote?: () => Promise<boolean>):
   SpeechPort & { voices(): VoiceList; readonly lastVoice?: SpeechSynthesisVoice; dispose(): void } {
   const api = win.speechSynthesis
   let list: VoiceList
   let empty = true
   let active: SpeechSynthesisUtterance | undefined
   let lastVoice: SpeechSynthesisVoice | undefined
+  let serial = 0
 
   function refresh() {
-    let voices: SpeechSynthesisVoice[]
-    try { voices = api?.getVoices() ?? [] } catch { voices = [] }
-    empty = !voices.length
-    const local = voices.filter(v => v.localService === true && /^en(?:[-_]|$)/i.test(v.lang))
-    const automatic = local.find(v => /^en[-_]us$/i.test(v.lang)) ?? local[0]
-    const id = preference()
-    const chosen = id && local.find(v => voiceId(v) === id)
-    list = { local, automatic, selected: chosen || automatic, missing: !!id && !chosen }
+    const available = englishVoices(api)
+    empty = available.empty
+    const { engine, id } = preference()
+    const { english, hasRemote } = available
+    const choices = english.filter(v => v.localService === (engine === 'local'))
+    const automatic = choices.find(v => /^en[-_]us$/i.test(v.lang)) ?? choices[0]
+    const chosen = id && choices.find(v => voiceId(v) === id)
+    const missing = !!id && !chosen
+    // A different remote voice can use a different provider. Require a fresh choice.
+    const selected = missing && engine === 'remote' ? undefined : chosen || automatic
+    list = { engine, choices, hasRemote, automatic, selected, missing }
     return list
   }
 
-  const update = () => { refresh(); changed() }
-  refresh()
-  api?.addEventListener('voiceschanged', update)
-  return {
-    voices: refresh,
-    get lastVoice() { return lastVoice },
-    availability() {
-      if (!api || !win.SpeechSynthesisUtterance) return 'unsupported'
-      // Revalidate at the playback boundary even when voiceschanged was missed.
-      return refresh().selected ? 'ready' : empty ? 'waiting' : 'missing'
-    },
-    start(text, rate, events) {
-      const { selected } = list
-      if (!selected?.localService) return events.failed('error')
+  function speak(selected: SpeechSynthesisVoice, text: string, rate: number, events: Callbacks) {
+    try {
       const utterance = new win.SpeechSynthesisUtterance(text)
       utterance.voice = selected
       utterance.lang = selected.lang
@@ -66,16 +71,50 @@ export function speechPort(win: Window & typeof globalThis, changed = () => {}, 
       }
       active = utterance
       lastVoice = selected
-      try { api.speak(utterance) } catch {
-        active = undefined
-        events.failed('error')
+      api.speak(utterance)
+    } catch {
+      active = undefined
+      events.failed('error')
+    }
+  }
+
+  const update = () => { refresh(); changed() }
+  refresh()
+  api?.addEventListener('voiceschanged', update)
+  return {
+    voices: refresh,
+    get lastVoice() { return lastVoice },
+    availability() {
+      if (!api || !win.SpeechSynthesisUtterance) return 'unsupported'
+      // Revalidate at the playback boundary even when voiceschanged was missed.
+      if (refresh().selected) return 'ready'
+      if (empty) return 'waiting'
+      return list.engine === 'remote' ? 'remoteMissing' : 'missing'
+    },
+    start(text, rate, events) {
+      const request = ++serial
+      const { selected, engine } = list
+      if (!selected || preference().engine !== engine) return events.failed('error')
+      if (engine === 'local') {
+        if (selected.localService !== true) return events.failed('error')
+        return speak(selected, text, rate, events)
       }
+      if (engine !== 'remote' || !authorizeRemote) return events.failed('consent')
+      void authorizeRemote().then(allowed => {
+        if (request !== serial) return
+        if (!allowed) return events.failed('consent')
+        const fresh = refresh()
+        if (fresh.engine !== 'remote' || fresh.selected?.localService !== false ||
+          voiceId(fresh.selected) !== voiceId(selected)) return events.failed('error')
+        speak(fresh.selected, text, rate, events)
+      }).catch(() => { if (request === serial) events.failed('consent') })
     },
     stop() {
+      serial++
       if (!active) return
       active = undefined
       api.cancel()
     },
-    dispose() { api?.removeEventListener('voiceschanged', update) }
+    dispose() { serial++; api?.removeEventListener('voiceschanged', update) }
   }
 }

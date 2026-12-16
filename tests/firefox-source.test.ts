@@ -12,7 +12,8 @@ import { draft } from '../fixtures/catalog.ts'
 test('rebuild sources reject unexpected imports and linked inputs', async t => {
   const root = mkdtempSync(join(tmpdir(), 'pronuntia-inputs-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
-  for (const dir of ['scripts', 'src', 'local']) mkdirSync(join(root, dir))
+  for (const dir of ['scripts', 'src', 'src/extension', 'local']) mkdirSync(join(root, dir))
+  for (const file of ['background.ts', 'consent.ts', 'consent.html']) writeFileSync(join(root, 'src/extension', file), '')
   writeFileSync(join(root, 'scripts/build.ts'), '')
   writeFileSync(join(root, 'local/draft.ts'), '')
   writeFileSync(join(root, 'src/main.ts'), "import '../local/draft.ts'")
@@ -45,7 +46,8 @@ test('Firefox rebuild sources include the lockfile and omit drafts, editor notes
   assert.deepEqual(await firefoxSource(pack), zip)
   const files = unzipSync(zip)
   for (const path of ['package-lock.json', 'tsconfig.json', 'README.md', 'src/main.ts', 'src/platform/preferences.ts',
-    'src/audio/media.ts', 'scripts/build.ts', 'contracts/entry.schema.json']) assert.ok(files[path], path)
+    'src/audio/media.ts', 'scripts/build.ts', 'contracts/entry.schema.json', 'src/extension/background.ts',
+    'src/extension/consent.ts', 'src/extension/consent.html']) assert.ok(files[path], path)
   assert.doesNotMatch(Object.keys(files).join(' '), /(?:local|research|fixtures|tools|tests|node_modules)\//)
   const entry = Buffer.from(files['catalog/entries/00000000.json']!).toString()
   assert.doesNotMatch(entry, /editor notes|poppy-en-us-a|draft sentinel/)

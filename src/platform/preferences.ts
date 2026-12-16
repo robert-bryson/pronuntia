@@ -1,38 +1,55 @@
+import { openAIVoices } from '../audio/openai.ts'
+
+export type Engine = 'local' | 'remote' | 'openai'
+
 export type Preferences = {
   version: 1
+  engine: Engine
   voice: string
+  remoteVoice: string
+  openAIVoice: string
   playback: 'recording' | 'speech'
   speed: 'normal' | 'slow'
 }
 
 export const defaults: Readonly<Preferences> = {
-  version: 1, voice: '', playback: 'recording', speed: 'normal'
+  version: 1, engine: 'local', voice: '', remoteVoice: '', openAIVoice: 'marin', playback: 'recording', speed: 'normal'
 }
 
 export type StorageArea = {
   get(keys: string[]): Promise<Record<string, unknown>>
   set(values: Record<string, unknown>): Promise<void>
+  onChanged?: {
+    addListener(listener: (changes: Record<string, unknown>) => void): void
+    removeListener(listener: (changes: Record<string, unknown>) => void): void
+  }
 }
 
 // The 0.4.0 object supplies defaults until each field has a versioned key.
 // Browser storage merges top-level keys, even for simultaneous tab edits.
 const legacy = 'pronuntiaPreferences'
-const fields = ['voice', 'playback', 'speed'] as const
+const fields = ['voice', 'playback', 'speed', 'engine', 'remoteVoice', 'openAIVoice'] as const
 const key = (field: typeof fields[number]) => 'pronuntia.v1.' + field
 const keys = [legacy, ...fields.map(key)]
+export const engineKey = key('engine')
 
-function decode(value: unknown): Preferences | undefined {
+function decode(value: unknown, fromLegacy = false): Preferences | undefined {
   if (!value || typeof value !== 'object') return
   const { version, voice, playback, speed } = value as Partial<Preferences>
+  // Fields that did not exist in 0.4.0 cannot express consent.
+  const { engine, remoteVoice, openAIVoice } = fromLegacy ? defaults : value as Partial<Preferences>
   if (version !== 1 || typeof voice !== 'string' || voice.length > 1024 ||
+    (engine !== 'local' && engine !== 'remote' && engine !== 'openai') ||
+    typeof remoteVoice !== 'string' || remoteVoice.length > 1024 ||
+    typeof openAIVoice !== 'string' || !openAIVoices.includes(openAIVoice) ||
     (playback !== 'recording' && playback !== 'speech') ||
     (speed !== 'normal' && speed !== 'slow')) return
-  return { version, voice, playback, speed }
+  return { version, engine, voice, remoteVoice, openAIVoice, playback, speed }
 }
 
 async function read(area: StorageArea) {
   const raw = await area.get(keys)
-  const base = raw[legacy] === undefined ? defaults : decode(raw[legacy])
+  const base = raw[legacy] === undefined ? defaults : decode(raw[legacy], true)
   if (!base) return
   const result: Record<string, unknown> = { ...base }
   for (const field of fields) {
@@ -58,20 +75,32 @@ export function preferences(area: StorageArea | undefined, changed: () => void, 
   let writes = Promise.resolve()
   let unsaved: Partial<Preferences> = {}
   let disposed = false
+  let pending = 0
 
   async function load() {
     if (!area) return
+    const before = ++revision
     try {
       const saved = await read(area)
-      if (revision || disposed) return
-      if (saved) value = saved
+      if (before !== revision || disposed) return
+      value = saved ?? { ...defaults }
       message = saved ? 'Saved on this device.' : 'Invalid settings. Using defaults.'
     } catch {
-      if (revision || disposed) return
+      if (before !== revision || disposed) return
+      value = { ...defaults }
       message = 'Could not read settings. Using defaults.'
     }
     changed()
   }
+
+  // A reset or change of engine in another tab must also apply here.
+  function synced(changes: Record<string, unknown>) {
+    if (!Object.hasOwn(changes, engineKey) || disposed) return
+    if (pending) {
+      void writes.then(() => { if (!disposed && !pending && !Object.keys(unsaved).length) void load() })
+    } else if (!Object.keys(unsaved).length) void load()
+  }
+  area?.onChanged?.addListener(synced)
 
   function save(changes: Partial<Preferences>) {
     const patch = { ...changes }
@@ -81,6 +110,7 @@ export function preferences(area: StorageArea | undefined, changed: () => void, 
     value = clean
     if (area) {
       message = 'Saving…'
+      pending++
       // Serialize edits in this tab. Read other tabs' choices for the UI,
       // but never copy those fields into a single-setting write.
       writes = writes.then(async () => {
@@ -93,9 +123,15 @@ export function preferences(area: StorageArea | undefined, changed: () => void, 
           unsaved = {}
           if (id === revision) message = 'Saved on this device.'
         } catch {
+          // Never let an unrelated later edit retry a failed opt-in.
           unsaved = edits
+          if (edits.engine && edits.engine !== 'local') {
+            delete unsaved.engine
+            if (id === revision) value = { ...value, engine: 'local' }
+          }
           if (id === revision) message = 'Could not save. Changes apply to this page only.'
         }
+        pending--
         if (!disposed && id === revision) changed()
       })
     }
@@ -107,8 +143,18 @@ export function preferences(area: StorageArea | undefined, changed: () => void, 
     get value(): Readonly<Preferences> { return value },
     get message() { return message },
     get persistent() { return !!area },
+    async remoteEnabled() {
+      if (disposed || value.engine !== 'remote') return false
+      if (!area) return true
+      await writes
+      const saved = await read(area)
+      return !disposed && value.engine === 'remote' && saved?.engine === 'remote'
+    },
     load, save,
-    dispose() { disposed = true }
+    dispose() {
+      disposed = true
+      area?.onChanged?.removeListener(synced)
+    }
   }
 }
 export type PreferenceStore = ReturnType<typeof preferences>

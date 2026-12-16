@@ -1,60 +1,61 @@
-# Pronuntia 0.4.2
+# Pronuntia 0.5.0
 
-This desktop preview reads scientific names on iNaturalist with a local English voice. Pronunciations are estimates. The catalog has no approved readings or recordings.
+Pronuntia adds a speaker to scientific names on iNaturalist. **Local speech remains the default.** Pronunciations are estimates. There are no approved guides or recordings in this release.
 
 ## Changes
 
-- In Explore List, the speaker follows the last word of the scientific name. The name and speaker remain separate controls.
-- The desktop speaker scales from 18 to 22 pixels. The mouse target is at least 24 pixels. The touch target is 44 pixels.
-- Pronuntia requests 80% volume for speech at both speeds. Your device volume stays the same. Firefox on macOS can still produce [a click at the end of speech](https://bugzilla.mozilla.org/show_bug.cgi?id=2057741).
+- Choose **Local**, **Remote · browser voices**, or **OpenAI** under **Voice and speed → Speech engine**. Remote speech needs your consent.
+- The extensions remember your engine and keep a separate voice choice for each engine. Upgrades from 0.4 keep local voice and speed settings.
+- Firefox keeps its extension ID and both iNaturalist sites. It asks for optional **Website content** permission when you enable remote speech.
+- A separate helper keeps your OpenAI API key outside the browser. The extension fades the last 25 milliseconds of audible OpenAI speech. Browser voices can still have [a click on macOS](https://bugzilla.mozilla.org/show_bug.cgi?id=2057741).
 
-The Firefox ID and the two permitted iNaturalist sites are unchanged. Read `PRIVACY.md` in the release folder or at the project root.
-
-### Test scope
-
-Firefox and the in-app browser ran the generated userscript on local pages. The last live installation checks used 0.4.0. See [TESTED.md](TESTED.md) for results and open checks.
+Read `PRIVACY.md` before you enable remote speech. Firefox testing on the live site used simulated OpenAI audio. No paid request was made. See [TESTED.md](TESTED.md) for the scope and open checks.
 
 ## Check the files
 
-Keep the previous release in a separate folder. On macOS, run `shasum -a 256 -c SHA256SUMS` in the folder that contains all release files. If a check fails, stop the installation.
+Keep the previous release in a separate folder. On macOS, run `shasum -a 256 -c SHA256SUMS` in the folder that contains the release files. If a check fails, stop the installation.
 
-## Load one build
-
-Disable any previous copy first.
+## Install or update one copy
 
 ### Firefox
 
 1. Open `about:debugging#/runtime/this-firefox`.
-2. Select **Load Temporary Add-on…**.
-3. Select `pronuntia-0.4.2-firefox.xpi`. For a source build, select `dist/firefox/manifest.json`.
+2. For an installed copy that uses this project's unpacked files, select **Reload** on the Pronuntia card. For an older XPI, remove it before proceeding.
+3. For a new installation, select **Load Temporary Add-on…**. Choose `pronuntia-0.5.0-firefox.xpi` or `dist/firefox/manifest.json`.
+4. Reload your iNaturalist tabs.
 
-To update a temporary copy that uses this project’s manifest, rebuild the project and select **Reload** on its debugging card. For an XPI, remove the old temporary copy first.
-
-This XPI is unsigned. Firefox removes the [temporary extension](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) at restart. To remove it sooner, select **Remove** on the debugging page.
+The XPI is unsigned. Firefox removes [temporary extensions](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) on restart. Select **Remove** on the debugging page to remove it sooner.
 
 ### Chrome or Edge
 
-1. Extract `pronuntia-0.4.2-chromium.zip` to a permanent folder.
+1. Extract `pronuntia-0.5.0-chromium.zip` to a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions`.
-3. Enable **Developer mode**.
-4. Select **Load unpacked**.
-5. Select the folder that contains `manifest.json`.
+3. Enable **Developer mode**. Select **Load unpacked** and choose the folder containing `manifest.json`.
+4. For an update in the same folder, select **Reload** on the extension card. Reload your iNaturalist tabs.
 
 ### Userscript
 
-1. Create a script in your userscript manager.
-2. Replace the editor contents with the complete `pronuntia.user.js` file.
-3. Save the script.
+Create or replace the script in your userscript manager with the complete `pronuntia.user.js` file. Save it and reload the page. The userscript supports local and remote browser voices. Reload resets your choices. OpenAI requires an extension.
 
-## Check operation
+## Check local operation
 
-1. Open or reload [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica).
-2. Select the speaker beside *Eschscholzia californica*.
-3. Press **Escape** once with focus on the speaker or panel.
-4. Check that the panel closes and focus returns to the speaker.
-5. Press **Enter** to play the name again.
-6. Open [Explore](https://www.inaturalist.org/observations) and select **List**.
-7. Find a name that takes two lines. Check that the speaker follows the last word.
-8. Select the speaker to play the name. Select the name to follow the link.
+1. Open [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica). Select the speaker beside *Eschscholzia californica*.
+2. Expand **Voice and speed**. Check the selected engine and local voice. Try **Preview voice**, **Replay**, **Slower**, and **californica**.
+3. With focus inside the panel, press **Escape**. Check that focus returns to the speaker.
+4. Open [Explore](https://www.inaturalist.org/observations) and select **List**. Check a long name. The speaker should follow the last word. Select the name to follow its link.
 
-See the [test log](TESTED.md) for results and open checks. This preview has no automatic updater. To restore a previous version, remove the current copy. Load the previous files with the applicable procedure above. Reload the page.
+## Enable an optional engine
+
+Remote providers receive the text you play. Firefox extensions need desktop Firefox 140 or later for remote speech. Allow **Website content** if prompted. You can decline and continue with Local.
+
+**Browser voices.** Select **Remote · browser voices**. If the browser lists a remote English voice, select **Allow remote voices**. In the Firefox extension, first select **Continue in Firefox**. Return to iNaturalist, choose a voice, and select **Replay**.
+
+**OpenAI.** Each playback can incur an API charge. The voice is AI-generated.
+
+1. Use Node.js 24 or later. In the release folder, run `node pronuntia-openai.mjs`. From the source project, use `npm run openai`.
+2. Enter your API key at the hidden terminal prompt. Leave the terminal open.
+3. Select **OpenAI · your API key → OpenAI setup**. Enter only the 24-character pairing code from the terminal in the extension tab.
+4. Select **Pair and use OpenAI**. After confirmation, return to iNaturalist, choose a voice, and select **Replay**.
+5. Select **Local** to stop using remote speech. **Reset** also restores the default voices and speed. Press **Ctrl+C** in the terminal to stop the helper.
+
+Pair again after a browser or helper restart, an extension reload, or a switch away from OpenAI. The preview has no automatic updater. To restore a previous version, remove the current copy, load the previous files, and reload iNaturalist.

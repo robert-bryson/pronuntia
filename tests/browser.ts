@@ -244,6 +244,55 @@ test('a synthetic guide changes speech, word practice and source together', asyn
   assert.deepEqual(errors, [])
 })
 
+test('browser voices require an explicit opt-in and Reset goes back to local speech', async t => {
+  const browser = await chromium.launch({ channel: 'chromium' })
+  t.after(() => browser.close())
+  const { page, errors } = await fixture(await browser.newContext())
+  await page.goto(poppy)
+  await page.evaluate(() => {
+    const voices = [
+      { name: 'Online', lang: 'en-US', localService: false, voiceURI: 'cloud' },
+      { name: 'Installed', lang: 'en-GB', localService: true, voiceURI: 'local' }
+    ]
+    const speech = Object.assign(new EventTarget(), {
+      getVoices: () => voices,
+      speak(item: SpeechSynthesisUtterance) {
+        const log = document.body.dataset
+        log.spoken = (log.spoken || '') + item.voice!.voiceURI + '/' + item.rate + ' '
+        item.onend?.(new Event('end') as SpeechSynthesisEvent)
+      },
+      cancel() {}
+    })
+    Object.defineProperties(window, {
+      speechSynthesis: { value: speech },
+      SpeechSynthesisUtterance: { value: class {} }
+    })
+  })
+  await page.addScriptTag({ path: userscript })
+  await page.getByRole('button', { name: 'Pronounce ' + draft.name }).click()
+  const panel = page.getByRole('region', { name: 'Pronunciation' })
+  await panel.getByText('Voice and speed', { exact: true }).click()
+  const engine = panel.getByRole('combobox', { name: 'Speech engine' })
+  const spoken = () => page.locator('body').getAttribute('data-spoken')
+  assert.equal(await engine.inputValue(), 'local')
+  await engine.press('r')
+  await engine.press('Tab')
+  assert.ok(await panel.getByRole('button', { name: 'Preview voice' }).isDisabled())
+  await panel.getByRole('button', { name: 'Cancel' }).click()
+  assert.equal(await engine.inputValue(), 'local')
+  await engine.press('r')
+  await engine.press('Tab')
+  await panel.getByRole('button', { name: 'Allow remote voices' }).click()
+  assert.equal(await spoken(), 'local/0.9 ')
+  await panel.getByRole('button', { name: 'Preview voice' }).click()
+  await panel.getByRole('button', { name: 'Slower' }).click()
+  await panel.getByRole('button', { name: 'Reset' }).click()
+  assert.equal(await engine.inputValue(), 'local')
+  await panel.getByRole('button', { name: 'Replay' }).click()
+  assert.equal(await spoken(), 'local/0.9 cloud/0.9 cloud/0.62 local/0.9 ')
+  assert.deepEqual(errors, [])
+})
+
 test('500-card userscript performance fixture', async t => {
   const browser = await chromium.launch({ channel: 'chromium' })
   t.after(() => browser.close())

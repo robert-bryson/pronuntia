@@ -3,7 +3,7 @@ import { element } from './controls.ts'
 
 export function renderVoices(select: HTMLSelectElement, voices: VoiceList, preferred: string) {
   const counts = new Map<string, number>()
-  for (const voice of voices.local) {
+  for (const voice of voices.choices) {
     const name = voiceLabel(voice)
     counts.set(name, (counts.get(name) ?? 0) + 1)
   }
@@ -13,7 +13,7 @@ export function renderVoices(select: HTMLSelectElement, voices: VoiceList, prefe
   }
   const automatic = voices.automatic ? 'Automatic · ' + optionLabel(voices.automatic) : 'Automatic'
   const options: [string, string][] = [['', automatic]]
-  for (const voice of voices.local) options.push([voiceId(voice), optionLabel(voice)])
+  for (const voice of voices.choices) options.push([voiceId(voice), optionLabel(voice)])
   // Preserve focus and an open native menu when the list has not changed.
   if (select.length !== options.length || options.some(([id, text], i) =>
     select.options[i]?.value !== id || select.options[i]?.textContent !== text)) {
@@ -23,6 +23,7 @@ export function renderVoices(select: HTMLSelectElement, voices: VoiceList, prefe
       return option
     }))
   }
-  select.value = voices.missing ? '' : preferred
-  select.disabled = !voices.local.length
+  if (voices.missing && voices.engine === 'remote') select.selectedIndex = -1
+  else select.value = voices.missing ? '' : preferred
+  select.disabled = !voices.choices.length
 }

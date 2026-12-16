@@ -92,6 +92,10 @@ details { border-top: 1px solid #dae6dd; margin-top: 14px; }
 summary { cursor: pointer; padding: 12px 0 6px; min-height: 44px; font-weight: 600; color: #155938; }
 details label { display: block; font-size: 13px; font-weight: 600; margin-top: 8px; }
 details select { display: block; width: 100%; margin-top: 4px; }
+.consent { margin-top: 8px; padding: 10px; border-radius: 8px; background: #f0f6f1; font-size: 13px; }
+.consent button { background: white; border-color: #b7cebf; }
+.consent button:first-child { color: white; background: #145c39; }
+.consent button:first-child:hover { background: #104c30; }
 details .row { margin-top: 12px; }
 .settings-message, .voice-notice { font-size: 13px; color: #506358; margin-top: 8px; }
 details .row button:first-child { flex: 1 1 auto; }

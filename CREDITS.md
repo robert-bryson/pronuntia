@@ -1,6 +1,8 @@
 # Sources and media
 
-Pronuntia 0.4.2 uses browser speech. It contains no approved pronunciation guides or recordings. Each extension and the release folder include `CREDITS.txt`. That file lists the recordings in the build.
+Pronuntia 0.5.0 uses browser speech by default. The optional OpenAI engine generates speech with AI. The build contains no approved pronunciation guides or recordings. Each extension and the release folder include `CREDITS.txt`. That file lists the recordings in the build.
+
+The separate OpenAI helper includes [ws](https://github.com/websockets/ws) under the MIT license. The release helper includes its license text. The extensions and userscript exclude this dependency.
 
 ## California poppy
 

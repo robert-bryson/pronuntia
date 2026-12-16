@@ -15,8 +15,8 @@ function reference(title: string, url: string) {
 
 type Actions = {
   settings: Settings
-  play(item: Playback, slow: boolean): void
-  choose(variant: string): void
+  play(item: Playback, slow: boolean, event: Event): void
+  choose(variant: string, event: Event): void
   getSpeaker(): HTMLButtonElement | undefined
   close(restoreFocus: boolean): void
 }
@@ -45,13 +45,13 @@ export function createPanel(actions: Actions) {
   let last: Playback
   let retryItem: Playback
   let slow = false
-  function play(item: Playback, slower = false) {
+  function play(item: Playback, event: Event, slower = false) {
     last = item
     slow = slower || actions.settings.store.value.speed === 'slow'
     for (const child of words.children) {
       child.toggleAttribute('data-current', child.textContent === item.label && item !== plan)
     }
-    actions.play(item, slow)
+    actions.play(item, slow, event)
   }
 
   const section = element('section')
@@ -63,22 +63,22 @@ export function createPanel(actions: Actions) {
   status.setAttribute('aria-atomic', 'true')
   const variants = element('select')
   variants.setAttribute('aria-label', 'Reading')
-  variants.addEventListener('change', () => actions.choose(variants.value))
+  variants.addEventListener('change', event => actions.choose(variants.value, event))
   const links = element('div', '', 'links')
   const row = element('div', '', 'row actions')
-  const replay = button('Replay', () => play(plan))
+  const replay = button('Replay', event => play(plan, event))
   replay.className = 'primary'
   replay.prepend(icon('replay'))
-  const slower = button('Slower', () => play(plan, true))
+  const slower = button('Slower', event => play(plan, event, true))
   slower.prepend(icon('slow'))
-  const retry = button('Retry', () => actions.play(retryItem, slow))
+  const retry = button('Retry', event => actions.play(retryItem, slow, event))
   retry.hidden = true
   row.append(replay, slower, retry)
   const practice = element('div', '', 'practice')
   const words = element('div', '', 'row')
   practice.append(element('div', 'Practice by word', 'caption'), words)
   const preview: Playback = { label: 'Voice preview', text: 'California poppy.', guided: false }
-  const settings = createSettings(actions.settings, () => play(preview))
+  const settings = createSettings(actions.settings, event => play(preview, event))
   section.append(title, variants, hint, status, settings.notice, links, row, practice, settings.details)
   shadow.append(element('style', panelStyles), header, section)
   document.body.append(host)
@@ -101,10 +101,16 @@ export function createPanel(actions: Actions) {
   }
 
   return {
-    updateSettings() {
+    updateSettings(engineChanged = false) {
       if (!host.hidden) settings.render()
+      if (engineChanged && !host.hidden) {
+        retry.hidden = true
+        const engine = actions.settings.store.value.engine
+        const name = { local: 'Local', remote: 'Remote', openai: 'OpenAI' }[engine]
+        status.textContent = name + ' speech selected. Choose Replay.'
+      }
     },
-    show(decision: Decision, slower: boolean, keyboard: boolean) {
+    show(decision: Decision, event: Event, slower = false, keyboard = false) {
       if (host.parentNode !== document.body) document.body.append(host)
       if (style.parentNode !== document.head) document.head.append(style)
       const opening = host.hidden
@@ -124,10 +130,10 @@ export function createPanel(actions: Actions) {
       }))
       const items = practiceWords(plan)
       practice.hidden = items.length < 2
-      words.replaceChildren(...items.map(word => button(word.label, () => play(word))))
+      words.replaceChildren(...items.map(word => button(word.label, event => play(word, event))))
       host.hidden = false
       if (opening) host.scrollTop = 0
-      play(plan, slower)
+      play(plan, event, slower)
       if (keyboard) replay.focus({ preventScroll: true })
     },
     report(state: State) {

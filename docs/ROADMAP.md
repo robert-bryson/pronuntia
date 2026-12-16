@@ -1,15 +1,16 @@
 # Pronuntia implementation roadmap
 
-**0.4.2 is a local preview.** The [release notes](RELEASE.md) cover speaker placement and speech volume. The [engineering review](REVIEW.md) covers 0.4.1. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
+**0.5.0 is a local preview.** The [release notes](RELEASE.md) cover optional remote engines. The [engineering review](REVIEW.md) covers 0.4.1. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
 
 ### Progress on December 15, 2026
 
 | Work | Status | Next check |
 | --- | --- | --- |
-| A. Desktop verification | Chrome, Firefox, and Tampermonkey passed the [0.4.0 live checks](TESTED.md#live-inaturalist-checks). Firefox and the in-app browser passed the local 0.4.2 List checks. | Run Playwright outside the current sandbox. Test 0.4.2 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
+| A. Desktop verification | The [test log](TESTED.md) covers the 0.4.0 installations, 0.4.2 List layout, and a 0.5.0 Firefox test on California poppy. | Run Playwright outside the current sandbox. Test 0.5.0 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
 | B. Reviewed readings | The [listening tool](../CONTRIBUTING.md#compare-two-pronunciations) covers all ten names. Tests exercise reviewed variants in all three builds. | Compare California poppy with a reference on two systems. Keep each proposal out of releases until a reviewer approves it. |
 | C. Recordings | A synthetic WAV exercises validation, packaging, playback fallback, and rollback. | Obtain permission and review the first real clip. Check the installed extensions on the live site. |
 | D. Voice and speed | Implemented and tested. Extensions save local choices. The userscript keeps them for one page. | Retest on a second operating system. |
+| Optional remote speech | Firefox used a simulated OpenAI helper on the live site. The browser voice test used synthetic voices. | With explicit consent, check real provider audio, latency, and costs. Repeat the installation tests on Chromium. |
 | Firefox signing | [Local preparation](../CONTRIBUTING.md#prepare-firefox-signing-files-locally) produces verified source and unsigned archives. | Get approval before external submission. |
 | E. Distribution | The release workflow checks the new build against the verified checksum list. Test results and open checks are documented. | Finish the release checks before creating a remote, pushing a tag, or publishing. |
 
@@ -29,7 +30,7 @@ Use the next available version for each approved feature. Keep each reading in a
 
 ## 0.1.x — Verify the current build
 
-- [ ] **A1. Run the automated tests.** Run the [project checks](../README.md#test-and-package) on a machine that can launch Playwright. Save the results of all four browser tests. The sandbox runs stopped before either browser loaded a page.
+- [ ] **A1. Run the automated tests.** Run the [project checks](../README.md#test-and-package) on a machine that can launch Playwright. Save the results of all five browser tests. The sandbox runs stopped before either browser loaded a page.
 - [ ] **A2. Test each delivery method.** Start with the temporary Firefox XPI on [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica). Repeat with the unpacked Chromium ZIP and a real Firefox userscript manager. Enable only one copy at a time.
 - [ ] **A3. Record the evidence.** Follow the [manual checklist](TESTED.md#checks-before-a-public-release) on a taxon, a public observation, and a changing Explore grid. Record the build, browser, operating system, voice, and result. Check offline playback, keyboard focus, navigation, removal, and rollback.
 
@@ -104,6 +105,13 @@ For any permission change, review the Firefox data declaration. Update the [priv
 
 **Acceptance.** Test a missing voice, a remote-only list, corrupt settings, storage failure, reset, and a page reload. A preview stops when another request starts. Changing the voice leaves guide selection intact. The default action still takes one click.
 
+## 0.5 — Offer remote speech by choice
+
+- [x] Keep Local as the default for new installations and upgrades. Require an explicit opt-in for remote browser voices.
+- [x] Add an OpenAI option to both extensions. Keep the key in the [local helper](../tools/openai/main.ts). Limit access to paired requests. Show the AI disclosure and billing notice.
+- [x] Keep the listening tool local. Restrict the userscript to browser voices. Update [privacy](../PRIVACY.md), permission checks, and Reset.
+- [ ] Check real provider output with permission to send names and use a billed API account. Measure the first audio delay and compare the same names at both speeds. Repeat on a second system.
+
 ## Firefox installation that survives a restart
 
 This work can start after A2. It is independent of catalog size. For personal use, try [Mozilla's unlisted signing option](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) before considering a public listing. Signing requires an external submission. Keep the project local until the owner approves it.
@@ -134,4 +142,4 @@ This work can start after A2. It is independent of catalog size. For personal us
 | Identify, other Explore layouts, localized pages, Edge, and Firefox for Android | Capture a minimal synthetic case for each layout. Test each browser and device directly. | Claim support for each target after checking links, gestures, keyboard focus, and dynamic updates. |
 | Community catalog | Collect corrections through the issue form and small data changes. Track review effort and package growth. | Consider independently signed catalog updates only if corrections or media size make bundled releases impractical. Keep a working offline copy. |
 
-Keep the two current iNaturalist hosts, top-frame access, and offline default. Cloud speech, API keys, telemetry, a hosted backend, and native apps are outside this plan.
+Keep the two current iNaturalist hosts, top-frame access, and offline default. Keep credentials out of the browser. Telemetry, a hosted backend, and native apps remain outside this plan.

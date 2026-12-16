@@ -4,15 +4,17 @@ import { build } from 'esbuild'
 import { archive } from './archive.ts'
 import type { compile } from './catalog.ts'
 
-const extraInputs = ['package-lock.json', 'package.json', 'tsconfig.json', '.nvmrc', 'LICENSE', 'PRIVACY.md', 'docs/FIREFOX-BUILD.md']
+const extraInputs = ['package-lock.json', 'package.json', 'tsconfig.json', '.nvmrc', 'LICENSE', 'PRIVACY.md',
+  'docs/FIREFOX-BUILD.md', 'src/extension/consent.html']
 
 // Follow import edges instead of archiving the working directory. Include only
-// the two build entry points, their local inputs and the explicit file reads.
+// build entry points, their local inputs and the explicit file reads.
 export async function firefoxSource(data: ReturnType<typeof compile>, root = process.cwd()) {
   root = realpathSync(root)
   const graph = await build({
     absWorkingDir: root,
-    entryPoints: ['scripts/build.ts', 'src/main.ts'], bundle: true, write: false,
+    entryPoints: ['scripts/build.ts', 'src/main.ts', 'src/extension/background.ts', 'src/extension/consent.ts'],
+    bundle: true, write: false,
     outdir: 'dist/source-graph', platform: 'node', format: 'esm', packages: 'external', metafile: true
   })
   const files: Record<string, Buffer> = {}

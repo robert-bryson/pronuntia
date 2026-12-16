@@ -8,7 +8,7 @@ import { duplicateNames, exploreList, gridCard, noCommonName, oakHeading, poppyH
 
 const bundle = (await build({
   entryPoints: ['src/main.ts'], bundle: true, write: false, format: 'iife',
-  define: { __CATALOG__: '{"byId":{},"byName":{}}', __HAS_MEDIA__: 'false', __EXTENSION__: 'false' }
+  define: { __CATALOG__: '{"byId":{},"byName":{}}', __HAS_MEDIA__: 'false', __EXTENSION__: 'false', __FIREFOX__: 'false' }
 })).outputFiles[0]!.text
 
 function page(t: TestContext, sample = oakHeading, beforeLoad?: (win: JSDOM['window']) => void) {

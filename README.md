@@ -1,10 +1,10 @@
 # Pronuntia
 
-Pronuntia adds a speaker beside scientific names on iNaturalist. Use it on a taxon page, an observation, or an Explore card. A local English voice reads the name. **The pronunciation is an estimate.**
+Pronuntia adds a speaker beside scientific names on iNaturalist. Use it on a taxon page, an observation, or an Explore card. **The pronunciation is an estimate.**
 
-You need a desktop browser and a local English voice. You can use Pronuntia without an account or an API key. Enable only one copy at a time.
+**0.5.0 is a local preview. Local speech is the default.** It uses an installed English voice and needs no account, key, or helper. An upgrade from 0.4 keeps your local voice and speed. Enable only one copy of Pronuntia at a time.
 
-**0.4.2 is a local preview.** In Explore List, the speaker follows the last word of the scientific name. A long name can wrap to a second line. The speaker stays beside it. See the [test log](docs/TESTED.md) for the browser checks.
+To try an online voice, open **Voice and speed → Speech engine**. Each remote engine needs your consent. See [setup](#choose-a-speech-engine), [privacy](PRIVACY.md), and the [test log](docs/TESTED.md).
 
 ## Get the files
 
@@ -19,7 +19,7 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-To try the build without installing it, open the [listening demo](fixtures/demo.html). The demo uses the Chromium content script and five sample names.
+To try the build without installing it, open the [listening demo](fixtures/demo.html). The demo uses the userscript and five sample names.
 
 ## Load the temporary Firefox extension
 
@@ -63,24 +63,58 @@ The build writes this file to `dist/`. A release includes a separate copy. See t
 | Stop playback | Select **Close**. With focus on the speaker or panel, press **Escape** to return to the speaker. |
 | Follow the original link | Select the linked name. |
 
+### Choose a speech engine
+
+Open a speaker panel and expand **Voice and speed**. Each engine has its own voice list. The extension remembers your choice across iNaturalist tabs. Switching engines stops the current request. Select **Replay** to hear the name with the new engine.
+
+| Speech engine | What you need | Where the text goes |
+| --- | --- | --- |
+| **Local · on this device** | An installed English voice | The device |
+| **Remote · browser voices** | An English online voice that the browser lists | The selected voice provider |
+| **OpenAI · your API key** | Firefox or Chromium extension, Node.js 24 or later, and an OpenAI API account with billing and model access | A helper on your computer sends the speech text to OpenAI |
+
+The Firefox extension needs Firefox 140 or later on desktop for remote speech. Allow **Website content** when Firefox asks. This permission covers the text you choose to play. You can decline and keep using Local.
+
+#### Browser voices
+
+1. Select **Remote · browser voices**. If the browser lists no remote English voices, your current engine stays active.
+2. Read the notice. Select **Allow remote voices**. In the Firefox extension, select **Continue in Firefox** first. Return to iNaturalist after you grant permission.
+3. Choose **Remote English voice**. Select **Preview voice** or **Replay**.
+
+If a specific remote voice disappears, select another voice or Local. Pronuntia will not substitute a different remote provider for that voice.
+
+#### OpenAI
+
+The voice is AI-generated. **Each request can incur an API charge**, including a preview, repeat, practice word, or retry. Pairing alone makes no OpenAI request.
+
+1. Open a terminal in the project folder and run `npm run openai`. If you have only the release files, run `node pronuntia-openai.mjs` in the release folder instead.
+2. Enter your [OpenAI API key](https://platform.openai.com/api-keys) at the hidden terminal prompt. The helper also accepts `OPENAI_API_KEY` if you already set it. Keep the terminal open. Keep the key out of browser fields, chat, and project files.
+3. On iNaturalist, select **OpenAI · your API key** and then **OpenAI setup**.
+4. In the extension tab, enter only the 24-character **pairing code** from the terminal. Select **Pair and use OpenAI**. Wait for confirmation.
+5. Return to iNaturalist. Select an **OpenAI voice** such as Marin or Cedar. Select **Replay**.
+
+The helper uses [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini) and keeps the API key outside the browser. Press **Ctrl+C** in the terminal to stop the helper. Pair again after you restart the helper or browser, reload the extension, or switch away from OpenAI. If pairing fails, check the running helper and use its current code.
+
+**Local · on this device** turns off remote speech. **Reset** also clears saved voice choices and restores Normal speed. Firefox can retain the optional permission. You can revoke it separately in `about:addons`.
+
 ### Choose a voice and speed
 
 1. Open a speaker panel and expand **Voice and speed**.
-2. Choose a local English voice. **Automatic** prefers US English and then another local English voice.
+2. Choose a voice. For browser speech, **Automatic** prefers US English and then another English voice from the selected engine.
 3. Choose **Normal** or **Slow** for the default speed.
 4. Select **Preview voice** to hear “California poppy.” Select **Replay** to hear the scientific name again.
 
-Changes apply to the next request. **Reset** restores Automatic and Normal. A build with recordings also offers **Speech only** under **Playback**.
+Changes apply to the next request. A build with recordings also offers **Speech only** under **Playback**.
 
-If a voice disappears, the panel shows a warning. **Retry** uses Automatic if another local English voice is available. If two voices have the same name and language, use the identifier in the list to tell them apart.
+If your local voice disappears, the panel shows a warning. **Retry** uses Automatic if another local English voice is available. If two voices have the same name and language, use the identifier in the list to tell them apart.
 
-The extensions save each setting on the device. You can play a name while settings load. The first request uses the available settings. A change to the speed keeps your saved voice. If a save fails, your change still works on the current page.
+The extensions save each setting on the device. A click before settings load uses the local default. If a save fails, check your settings again after a reload. A failed remote opt-in cannot start remote playback.
 
-The userscript keeps settings in memory. If you go Back to a cached page, the settings return. Reload the page to clear them.
+The userscript supports Local and remote browser voices. It keeps settings in memory. If you go Back to a cached page, the settings return. Reload the page to clear them. OpenAI requires the private extension page and background script.
 
 ### If you hear a click at the end
 
-Pronuntia requests 80% volume for each spoken name, practice word, and voice preview. This setting leaves your device volume unchanged. The browser controls how the sound ends.
+Pronuntia uses 80% volume for speech and leaves your device volume unchanged. The browser controls how Web Speech ends. For OpenAI audio, Pronuntia fades the final 25 milliseconds of audible sound.
 
 If a click remains in Firefox on macOS, compare **Preview voice** with **Replay**. A click after both can match [a macOS speech issue that Mozilla tracks](https://bugzilla.mozilla.org/show_bug.cgi?id=2057741). The click can persist at a lower speech volume.
 

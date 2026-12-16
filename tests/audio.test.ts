@@ -10,7 +10,7 @@ test('voice identifiers use a stable local match across enumeration and handle m
   const voices = [american, british]
   const input = Object.assign(new EventTarget(), { getVoices: () => voices.map(v => ({ ...v })) })
   const speech = speechPort({ speechSynthesis: input, SpeechSynthesisUtterance: class {} } as unknown as Window & typeof globalThis,
-    () => {}, () => voiceId(british))
+    () => {}, () => ({ engine: 'local', id: voiceId(british) }))
   const list = speech.voices()
   assert.equal(voiceLabel(list.selected!), 'Test (en-GB)')
   assert.equal(voiceLabel({ ...american, name: '' }), 'en-US')
@@ -345,4 +345,90 @@ test('the audio adapter releases stopped clips and distinguishes blocked play fr
     media.stop()
   }
   assert.deepEqual(log, ['started', 'ended', 'error', 'blocked', 'error'])
+})
+
+function remoteSpeech(authorize?: () => Promise<boolean>) {
+  const voices = [
+    { name: 'Local', lang: 'en-US', localService: true, voiceURI: 'shared' },
+    { name: 'Remote', lang: 'en-GB', localService: false, voiceURI: 'shared' },
+    { name: 'Other', lang: 'en-US', localService: false, voiceURI: 'other' },
+    { name: 'Foreign', lang: 'de', localService: false, voiceURI: 'foreign' },
+    { name: 'Unspecified', lang: 'en', voiceURI: 'unknown' }
+  ]
+  const plays: SpeechSynthesisUtterance[] = []
+  const states: State[] = []
+  const choice: { engine: 'local' | 'remote'; id: string } = { engine: 'remote', id: 'shared' }
+  const api = Object.assign(new EventTarget(), {
+    getVoices: () => voices,
+    speak(value: SpeechSynthesisUtterance) { plays.push(value); value.onstart?.({} as SpeechSynthesisEvent) },
+    cancel() {}
+  })
+  const speech = speechPort({ speechSynthesis: api, SpeechSynthesisUtterance: class {
+    text: string
+    constructor(text: string) { this.text = text }
+  } } as unknown as Window & typeof globalThis, () => controller.voicesChanged(), () => choice, authorize)
+  const controller = new Controller(speech, null, status => states.push(status))
+  return { speech, controller, choice, api, voices, plays, states }
+}
+
+test('browser engines separate shared IDs, filter unknown flags, and recheck permission for each remote play', async () => {
+  let authorized = true
+  const f = remoteSpeech(async () => authorized)
+  assert.deepEqual(f.speech.voices().choices, [f.voices[1], f.voices[2]])
+  assert.equal(f.speech.voices().automatic, f.voices[2])
+  f.controller.play({ text: 'Semele decisa' }, true)
+  await Promise.resolve()
+  assert.equal(f.plays[0]?.voice, f.voices[1])
+  assert.equal(f.plays[0]?.text, 'Semele decisa')
+  assert.equal(f.plays[0]?.rate, 0.62)
+  authorized = false
+  f.controller.play({ text: 'decisa' })
+  await Promise.resolve()
+  assert.match(f.states.at(-1)!.message, /Remote speech is off/)
+  assert.equal(f.plays.length, 1)
+  f.choice.engine = 'local'
+  f.controller.play({ text: 'Semele' })
+  assert.equal(f.plays.at(-1)?.voice, f.voices[0])
+  f.controller.stop()
+})
+
+test('lost remote voice never switches provider and a newly available voice requires manual Retry', async () => {
+  const f = remoteSpeech(async () => true)
+  const original = f.voices.splice(1, 1)[0]!
+  f.controller.play({ text: 'Rosa' })
+  assert.match(f.states.at(-1)!.message, /Remote voice unavailable/)
+  assert.equal(f.speech.voices().selected, undefined)
+  f.api.dispatchEvent(new Event('voiceschanged'))
+  f.voices.push(original)
+  f.api.dispatchEvent(new Event('voiceschanged'))
+  assert.equal(f.states.at(-1)!.message, 'Voice ready.')
+  await Promise.resolve()
+  assert.equal(f.plays.length, 0)
+})
+
+test('missing permission callback, rejected check, changed voice and cancellation fail closed', async () => {
+  const noAccess = remoteSpeech()
+  noAccess.controller.play({ text: 'Rosa' })
+  assert.equal(noAccess.states.at(-1)?.retry, 'ready')
+  for (const change of ['stop', 'reject', 'local', 'voice', 'remove', 'dispose', 'stale rejection']) {
+    const f = remoteSpeech(async () => {
+      if (change.includes('reject')) throw Error('denied')
+      return true
+    })
+    f.controller.play({ text: 'Rosa' })
+    if (change === 'stop' || change === 'stale rejection') f.controller.stop()
+    if (change === 'local') f.choice.engine = 'local'
+    if (change === 'voice') f.choice.id = 'other'
+    if (change === 'remove') f.voices.splice(1, 1)
+    if (change === 'dispose') f.speech.dispose()
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(f.plays.length, 0, change)
+    f.controller.stop()
+  }
+  const f = remoteSpeech(async () => true)
+  f.choice.engine = 'local'
+  f.speech.availability()
+  f.voices[0]!.localService = false
+  f.speech.start('Salvia', 0.9, { started() {}, ended() {}, failed() {} })
+  assert.equal(f.plays.length, 0)
 })

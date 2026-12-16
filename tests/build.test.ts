@@ -12,32 +12,45 @@ const files = await artifacts(compile([draft]))
 const matches = ['https://www.inaturalist.org/*', 'https://inaturalist.org/*']
 const read = (key: string) => files.get(key)!.toString()
 
-test('MV3 has only static injection on the two exact sites and no background capabilities', () => {
+test('Chromium restricts static injection to the two sites without extra host permissions', () => {
   const manifest = JSON.parse(read('chromium/manifest.json'))
   assert.deepEqual(manifest, {
     name: 'Pronuntia', version: pkg.version, manifest_version: 3,
     permissions: ['storage'],
+    content_security_policy: {
+      extension_pages: "script-src 'self'; object-src 'none'; connect-src ws://127.0.0.1:39761/speech"
+    },
+    background: { service_worker: 'background.js' },
+    options_ui: { page: 'consent.html', open_in_tab: true },
     description: pkg.description,
     content_scripts: [{ matches, js: ['content.js'], run_at: 'document_idle', all_frames: false }]
   })
-  assert.doesNotMatch(read('chromium/content.js'), /poppy-en-us-a|sdsu\.edu|SHOLT|chrome\.runtime/)
+  assert.doesNotMatch(read('chromium/content.js'), /poppy-en-us-a|sdsu\.edu|SHOLT|new WebSocket/)
 })
 
-test('Firefox pins the Gecko identity and declares no data collection without extra permissions', () => {
+test('Firefox keeps the Gecko ID and makes website content permission optional', () => {
   const chromium = JSON.parse(read('chromium/manifest.json'))
   const firefox = JSON.parse(read('firefox/manifest.json'))
   assert.deepEqual(firefox, {
     ...chromium,
+    background: { scripts: ['background.js'] },
+    options_ui: { page: 'consent.html', open_in_tab: true },
     browser_specific_settings: {
       gecko: {
         id: '{67bd5ebf-5943-4784-84fe-b77d8578a0ab}',
-        data_collection_permissions: { required: ['none'] }
+        data_collection_permissions: { required: ['none'], optional: ['websiteContent'] }
       }
     }
   })
-  for (const file of ['content.js', 'CREDITS.txt', 'LICENSE', 'PRIVACY.md']) {
+  for (const file of ['CREDITS.txt', 'LICENSE', 'PRIVACY.md']) {
     assert.equal(read('firefox/' + file), read('chromium/' + file))
   }
+  for (const file of ['background.js', 'consent.html', 'consent.js']) {
+    assert.ok(files.get('firefox/' + file)?.length)
+    assert.ok(files.get('chromium/' + file)?.length)
+  }
+  assert.match(read('firefox/content.js'), /pronuntia:check-consent/)
+  assert.doesNotMatch(read('chromium/content.js'), /pronuntia:check-consent/)
 })
 
 test('the metadata block comes first, without grants, requires or clips', () => {
@@ -72,6 +85,34 @@ function localVoices(w: JSDOM['window']) {
 const guided = await artifacts(compile([guides]))
 
 for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.js']) {
+  test(key + ' starts local and ignores page scripts that try to opt in', async t => {
+    const w = poppy(t)
+    const { plays, voices } = localVoices(w)
+    voices.unshift({ lang: 'en-US', localService: false, voiceURI: 'online' })
+    const calls: unknown[] = []
+    const local = { async get() { return {} }, async set(value: unknown) { calls.push(value) } }
+    const runtime = { sendMessage() { calls.push('settings') }, connect() { calls.push('openai') } }
+    Object.assign(w, { [key.startsWith('firefox') ? 'browser' : 'chrome']: { storage: { local }, runtime } })
+    w.eval(read(key))
+    const speaker = w.document.querySelector('button')!
+    speaker.click()
+    const panel = w.document.querySelector('[role=region]')!.shadowRoot!
+    const engine = panel.querySelector<HTMLSelectElement>('[aria-label="Speech engine"]')!
+    const values = [...engine.options].map(o => o.value)
+    assert.deepEqual(values, key.endsWith('user.js') ? ['local', 'remote'] : ['local', 'remote', 'openai'])
+    for (const target of values.slice(1)) {
+      engine.value = target
+      engine.dispatchEvent(new w.Event('change'))
+      panel.querySelector<HTMLButtonElement>('.consent button')!.click()
+      assert.equal(engine.value, 'local')
+    }
+    speaker.click()
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.deepEqual(calls, [])
+    assert.equal(plays.length, 2)
+    assert.ok(plays.every(item => item.voice === voices[1]))
+  })
+
   test(key + ' keeps speech, hint, practice and source in step across reviewed alternatives', t => {
     const w = poppy(t)
     const { plays } = localVoices(w)
@@ -149,8 +190,32 @@ for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.
     speed.value = 'normal'
     speed.dispatchEvent(new w.Event('change'))
     await Promise.resolve()
-    const keys = ['pronuntiaPreferences', 'pronuntia.v1.voice', 'pronuntia.v1.playback', 'pronuntia.v1.speed']
+    const keys = ['pronuntiaPreferences', 'pronuntia.v1.voice', 'pronuntia.v1.playback', 'pronuntia.v1.speed',
+      'pronuntia.v1.engine', 'pronuntia.v1.remoteVoice', 'pronuntia.v1.openAIVoice']
     assert.deepEqual(calls, extension ? keys : [], 'page events must never write extension settings')
     assert.equal(speed.value, extension ? 'slow' : 'normal')
+  })
+}
+
+for (const engine of ['openai', 'remote']) {
+  test('page clicks cannot use the saved ' + engine + ' engine', async t => {
+    const w = poppy(t)
+    const { plays, voices } = localVoices(w)
+    voices.push({ lang: 'en-US', localService: false, voiceURI: 'cloud' })
+    let requests = 0
+    const local = { async get() { return { 'pronuntia.v1.engine': engine } } }
+    const runtime = { sendMessage() { requests++; return true }, connect() { requests++ } }
+    Object.assign(w, { browser: { storage: { local }, runtime } })
+    w.eval(read('firefox/content.js'))
+    await new Promise<void>(resolve => setImmediate(resolve))
+    w.document.querySelector('button')!.click()
+    const panel = w.document.querySelector('[role=region]')!.shadowRoot!
+    assert.equal(panel.querySelector<HTMLSelectElement>('[aria-label="Speech engine"]')!.value, engine)
+    for (const button of panel.querySelectorAll('button')) {
+      if (['Replay', 'Slower', 'californica', 'Preview voice'].includes(button.textContent)) button.click()
+    }
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(requests, 0)
+    assert.equal(plays.length, 0)
   })
 }

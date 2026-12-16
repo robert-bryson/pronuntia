@@ -77,7 +77,8 @@ test('the real listening page builds separately from all shipping files', async 
   assert.equal(f.field('spelling').textContent, draft.name)
   const files = await artifacts(loadCatalog())
   for (const [file, bytes] of files) {
-    assert.doesNotMatch(file, /(?:^|\/)(?:tools|local|research|tests|fixtures|catalog)\/|\.html$/)
+    assert.doesNotMatch(file, /(?:^|\/)(?:tools|local|research|tests|fixtures|catalog)\//)
+    if (file.endsWith('.html')) assert.match(file, /^(firefox|chromium)\/consent\.html$/)
     if (file.endsWith('.js')) assert.doesNotMatch(bytes.toString(), /pronuntia-trials\.json|__SAMPLES__/)
   }
 })

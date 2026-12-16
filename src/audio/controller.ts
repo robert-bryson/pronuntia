@@ -1,13 +1,16 @@
 export type Callbacks = {
   started(): void
   ended(): void
-  failed(reason: 'blocked' | 'error' | 'timeout'): void
+  failed(reason: 'blocked' | 'error' | 'timeout' | 'consent' | 'setup' | 'provider' | 'quota'): void
 }
 export type Port = {
   start(input: string, rate: number, events: Callbacks): void
   stop(): void
 }
-export type SpeechPort = Port & { availability(): 'ready' | 'missing' | 'waiting' | 'unsupported' }
+export type SpeechPort = Port & {
+  availability(): 'ready' | 'missing' | 'remoteMissing' | 'waiting' | 'unsupported'
+  readonly startTimeout?: number
+}
 export type State = {
   source: 'recording' | 'speech'
   message: string
@@ -22,6 +25,7 @@ const recordingTimeout = 4500
 const unavailable = {
   waiting: 'Waiting for voices',
   missing: 'Install a local English voice to play this name.',
+  remoteMissing: 'Remote voice unavailable. Choose another voice or switch to Local.',
   unsupported: 'Speech is unavailable in this browser.'
 }
 
@@ -55,7 +59,7 @@ export class Controller {
     const voices = this.speech.availability()
     if (voices === 'waiting') return
     clearTimeout(this.timer)
-    this.waiting = voices === 'missing'
+    this.waiting = voices === 'missing' || voices === 'remoteMissing'
     const message = voices === 'ready' ? 'Voice ready.' : unavailable[voices]
     this.report({ source: 'speech', message, retry: 'ready' })
   }
@@ -73,7 +77,7 @@ export class Controller {
         if (availability === 'waiting') {
           // Some browsers never fire voiceschanged. Retry still needs a user gesture.
           this.timer = setTimeout(() => {
-            if (this.serial === id && this.waiting) status('No voices loaded. Check your local English voices.', 'ready')
+            if (this.serial === id && this.waiting) status('No voices loaded. Check the voices in your browser.', 'ready')
           }, speechTimeout)
         }
         return status(unavailable[availability], availability === 'waiting' ? 'waiting' : 'ready')
@@ -99,13 +103,17 @@ export class Controller {
         if (clip && reason !== 'blocked') return this.play({ text: item.text }, slow)
         status({
           blocked: 'Playback was blocked.',
+          consent: 'Remote speech is off. Check Voice and speed or switch to Local.',
+          setup: 'OpenAI is disconnected. Start the helper and pair it under Voice and speed.',
+          provider: 'OpenAI speech failed. Check the API key, model access and connection.',
+          quota: 'OpenAI reported a usage limit. Check your API account.',
           timeout: 'Speech did not start.',
           error: 'Speech failed.'
         }[reason], 'ready')
       }
     }
     status('Starting…')
-    this.timer = setTimeout(() => events.failed('timeout'), clip ? recordingTimeout : speechTimeout)
+    this.timer = setTimeout(() => events.failed('timeout'), clip ? recordingTimeout : this.speech.startTimeout ?? speechTimeout)
     try {
       if (clip) clip.start(item.file!, slow ? 0.75 : 1, events)
       else port.start(item.text, speechRate(slow), events)

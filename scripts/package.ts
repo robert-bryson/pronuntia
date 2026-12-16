@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import pkg from '../package.json' with { type: 'json' }
 import { userscriptFile } from './artifacts.ts'
 import { archive, writeAssets } from './archive.ts'
+import { buildHelper } from './helper.ts'
 
 const dir = 'dist/release/'
 
@@ -13,7 +14,8 @@ function packageExtension(target: 'chromium' | 'firefox') {
   assert.equal(manifest.version, pkg.version)
   const resources: string[] = manifest.web_accessible_resources?.[0]?.resources ?? []
   const contents: Record<string, Buffer> = {}
-  for (const file of ['manifest.json', 'content.js', 'CREDITS.txt', 'LICENSE', 'PRIVACY.md', ...resources]) {
+  const consent = ['background.js', 'consent.html', 'consent.js']
+  for (const file of ['manifest.json', 'content.js', 'CREDITS.txt', 'LICENSE', 'PRIVACY.md', ...consent, ...resources]) {
     contents[file] = readFileSync(root + file)
   }
   const bytes = archive(contents)
@@ -30,6 +32,7 @@ const files = new Map([
   [release + '-chromium.zip', packageExtension('chromium')],
   [release + '-firefox.xpi', packageExtension('firefox')],
   [userscriptFile, readFileSync('dist/' + userscriptFile)],
+  ['pronuntia-openai.mjs', await buildHelper()],
   ['CREDITS.txt', readFileSync('dist/chromium/CREDITS.txt')],
   ['LICENSE', readFileSync('LICENSE')],
   ['PRIVACY.md', readFileSync('PRIVACY.md')],

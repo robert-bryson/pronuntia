@@ -52,7 +52,7 @@ function ready() {
 const speech = speechPort(window, () => {
   controller.voicesChanged()
   renderVoice()
-}, () => preferred)
+}, () => ({ engine: 'local', id: preferred }))
 
 const controller = new Controller(speech, null, state => {
   const current = speech.lastVoice

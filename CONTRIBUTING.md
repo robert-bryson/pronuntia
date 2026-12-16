@@ -93,7 +93,17 @@ Include the browser, operating system, voice, network status, and minimum steps 
 
 Start with saved 0.4.0 settings. Change one setting before loading finishes. Confirm that the other values survive a reload. Open two tabs. Change the speed in one tab and the voice in the other. Reload to check both values. Select **Reset** and reload again.
 
-Versions 0.4.1 and 0.4.2 read the 0.4.0 object for settings that have no separate key. Each edit writes only the changed fields. Reset replaces all three fields and clears the old choices. If you return to 0.4.0, check your settings. That version cannot read the separate keys.
+Versions from 0.4.1 read the 0.4.0 object for settings that have no separate key. The old object never grants remote consent. Each edit writes only the changed fields. In 0.5, Reset restores Local, all three voice choices, playback mode, and speed. It also clears the pairing. If you return to 0.4.0, check your settings. That version cannot read the separate keys.
+
+### Test remote speech without a paid request
+
+Run `node --test tests/audio.test.ts tests/preferences.test.ts tests/extension.test.ts tests/openai.test.ts tests/build.test.ts`. The tests use synthetic voices, a loopback server, and simulated Realtime messages. They need no OpenAI account. Run `npm run test:browser` for the browser consent and Reset check.
+
+- Test a clean install and an upgrade. Local must work without the helper. A missing local voice must never enable a remote engine.
+- Check a browser with no remote voices. Check consent, cancellation, and voice loss with simulated remote voices. Verify that page-generated events cannot grant consent or start a remote request.
+- In Firefox, check the optional Website content grant. Deny it, then revoke a previously granted permission. Confirm that playback stops and the selected engine returns to Local after revocation.
+- Keep test keys and pairing codes synthetic. Avoid real provider calls in CI. Check the helper's origin, challenge, cancellation, and response limits. Do not record keys, codes, or speech text in logs.
+- Keep the standalone helper outside both extensions, the userscript, and Firefox signing files. Check that `node pronuntia-openai.mjs` starts in a clean folder without project dependencies.
 
 ## Prepare a release
 

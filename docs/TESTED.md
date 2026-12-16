@@ -1,5 +1,21 @@
 # Pronuntia test log
 
+## 0.5.0 local preview
+
+December 15, 2026. Tests used macOS on Apple silicon, Firefox 162.0, Node.js 24.22.3, and npm 11.21.3. The Firefox test used a temporary unpacked copy with a separate name and Gecko ID. The existing Pronuntia copy stayed installed. The test copy was removed after the run.
+
+| Check | Result |
+| --- | --- |
+| [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica) in Firefox | Passed. The speaker opened the new selector with Local, Automatic, Samantha, and Normal. Playback reached **Finished**. Firefox reported no remote English voices. The panel disabled the remote confirmation button. |
+| Firefox permission and helper | The native Website content prompt named the test copy. The first connection failed because the default extension policy upgraded the loopback WebSocket to TLS. With the [explicit connection policy](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Content_Security_Policy), pairing succeeded. The open poppy tab showed the selected engine without reloading. |
+| Simulated OpenAI audio | The real helper protocol returned a short test tone. Preview and Replay used Marin at 0.90. Slower used Cedar at 0.62. Word practice used Cedar at 0.90 for *californica*. All four finished. Reset restored Local and Automatic. |
+| Simulated browser voices | The in-app browser ran the generated userscript with a remote US voice listed before a local British voice. The first request stayed local. Cancel and opt-in generated no speech. Preview, Slower, and word practice used the remote voice after consent. Reset and Replay used the local voice. |
+| Automated tests | All 201 Node tests passed. Checks include denied and revoked permission, an unavailable remote voice on the Firefox setup page, forged page events, stale settings, pairing failure, cancellation, provider errors, response size, and a fade before trailing silence. |
+| Build and packaging | Validation and TypeScript passed. Firefox lint had zero errors, warnings, or notices. The Firefox source rebuild matched the unsigned XPI. Release and signing checksums passed. The standalone helper paired from an empty directory with a test credential. |
+| Playwright 1.65.2 | Blocked. Both Chromium and Firefox exited with `SIGABRT` at launch in the macOS sandbox. None of the five browser tests reached its assertions. They remain enabled in CI. |
+
+The Firefox run tested a development build. A subsequent change also disabled unavailable remote browser voices on the separate setup page. A Node test covers that change. No real API key, paid request, or remote voice service was used. These checks establish the playback path. Real provider audio quality, account access, and latency remain unverified. Repeat the [installation checks](#checks-before-a-public-release) on the final packages, including Chromium and a clean Firefox profile.
+
 ## 0.4.2 local preview
 
 December 15, 2026. Tests used macOS on Apple silicon, Node.js 24.22.3, and npm 11.21.3. We inspected the live Explore List layout. Firefox 162.0 and the in-app browser ran the generated userscript on local copies of that layout. We did not install this build in a browser profile.
@@ -98,8 +114,9 @@ Run `npm run test:coverage` to repeat the Node tests with coverage. The 0.4.x ru
 | 0.4.0 | 149 | 100.00% | 97.56% | 100.00% |
 | 0.4.1 | 172 | 100.00% | 100.00% | 100.00% |
 | 0.4.2 | 175 | 100.00% | 100.00% | 100.00% |
+| 0.5.0 | 201 | 100.00% | 99.38% | 97.16% |
 
-Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. The set of measured files differs by version.
+Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. In 0.5.0 this includes imports from `tools/openai/`. The set of measured files differs by version.
 
 Node does not attribute the bundled UI, observer, and startup code to their original files. The report also excludes the listening tool UI and separate build commands. These percentages apply only to the measured modules.
 
@@ -154,10 +171,11 @@ The in-app desktop browser tested the 320 px layout, changed labels, back naviga
 8. Use Enter, Space, Shift-click, and Escape with a physical keyboard. Check the first Escape during and after playback.
 9. Check touch controls, narrow screens, and 200% zoom.
 10. Follow the original link. Check reload, Back, and Forward.
-11. Check for unexpected network requests. Disconnect after the page loads. Repeat playback offline.
+11. Choose Local. Check for unexpected network requests. Disconnect after the page loads. Repeat playback offline.
 12. Check delayed voices, missing voices, and Retry. Listen for clicks at both speeds with at least two local voices.
-13. Restore the previous release. Verify that it works.
-14. Record each browser, operating system, and result.
+13. Check both optional engines with test data. Test consent, cancellation, permission revocation, and Reset. Verify a missing helper cannot trigger a different provider.
+14. Restore the previous release. Verify that it works.
+15. Record each browser, operating system, and result.
 
 Edge, Identify, alternate Explore layouts, localized pages, and Firefox for Android still need separate checks. This preview has no signed store build.
 

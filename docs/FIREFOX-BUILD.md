@@ -8,6 +8,8 @@ Use Node.js 24 and npm on macOS or Linux. The build uses TypeScript directly. Th
 4. Run `npm run build`. The build uses local files and replaces `dist/`.
 5. Compare the files in `dist/firefox/` with the contents of the unsigned XPI.
 
-The build validates the pronunciation catalog, compiles reviewed readings, and bundles the content script with esbuild. It generates the manifest and includes only verified recordings. Drafts, editorial notes, listening trials, and development tests are outside this source archive.
+The build validates the pronunciation catalog, compiles reviewed readings, and bundles the content script, background script, and options page with esbuild. It generates the manifest and includes only verified recordings. The archive excludes drafts, editorial notes, listening trials, and development tests.
+
+The extension runs locally by default. The optional OpenAI helper runs as a separate Node.js process. It is outside the XPI and this source archive. You do not need a helper or a key to rebuild the extension. The extension restricts its WebSocket connection to `ws://127.0.0.1:39761/speech`. See `PRIVACY.md` for details.
 
 The unsigned XPI is a ZIP archive with the manifest at its root. Compare the extracted file contents. Mozilla adds signature files during signing.

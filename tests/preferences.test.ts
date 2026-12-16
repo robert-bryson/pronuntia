@@ -26,7 +26,8 @@ test('settings persist across reloads and reset only the extension keys', async 
   await store.save({ ...chosen, voice: 'voice:2' })
   assert.deepEqual(f.record, {
     pronuntiaPreferences: defaults, 'pronuntia.v1.voice': 'voice:2',
-    'pronuntia.v1.playback': 'speech', 'pronuntia.v1.speed': 'slow'
+    'pronuntia.v1.playback': 'speech', 'pronuntia.v1.speed': 'slow',
+    'pronuntia.v1.engine': 'local', 'pronuntia.v1.remoteVoice': '', 'pronuntia.v1.openAIVoice': 'marin'
   })
   const reopened = preferences(f.area, () => {})
   await reopened.load()
@@ -34,6 +35,30 @@ test('settings persist across reloads and reset only the extension keys', async 
   await reopened.save(defaults)
   assert.deepEqual(await f.reopen(), defaults)
   assert.deepEqual(f.record.pronuntiaPreferences, defaults)
+})
+
+test('only a new engine choice can opt in, independently of legacy records and voice IDs', async () => {
+  const f = fixture({ ...chosen, engine: 'remote', remoteVoice: 'old' })
+  const store = preferences(f.area, () => {})
+  await store.load()
+  assert.deepEqual(store.value, chosen)
+  await store.save({ remoteVoice: 'cloud' })
+  assert.equal((await f.reopen()).engine, 'local')
+  await store.save({ engine: 'remote' })
+  assert.deepEqual(await f.reopen(), { ...chosen, engine: 'remote', remoteVoice: 'cloud' })
+  await store.save({ engine: 'local' })
+  assert.deepEqual(await f.reopen(), { ...chosen, remoteVoice: 'cloud' })
+  await store.save(defaults)
+  assert.deepEqual(await f.reopen(), defaults)
+})
+
+test('a malformed saved engine or voice ID cannot enable remote playback', async () => {
+  for (const bad of [{ engine: 'online' }, { engine: true }, { engine: 'remote', remoteVoice: 7 },
+    { engine: 'remote', remoteVoice: 'x'.repeat(1025) }]) {
+    const f = fixture()
+    await f.area.set(Object.fromEntries(Object.entries(bad).map(([k, v]) => ['pronuntia.v1.' + k, v])))
+    assert.deepEqual(await f.reopen(), defaults)
+  }
 })
 
 test('a pending read cannot replace an early edit, and writes finish in order', async () => {
@@ -165,4 +190,82 @@ test('disposing while storage loads prevents updates to a new panel', async () =
   await store.save(chosen)
   assert.equal(calls, 0)
   assert.deepEqual(store.value, defaults)
+})
+
+test('revocation reaches open tabs and playback checks storage even when a notification is missed', async () => {
+  const f = fixture()
+  const listeners = new Set<(changes: Record<string, unknown>) => void>()
+  f.area.onChanged = { addListener: fn => listeners.add(fn), removeListener: fn => listeners.delete(fn) }
+  const save = f.area.set
+  f.area.set = async patch => {
+    await save(patch)
+    for (const listener of listeners) listener(patch)
+  }
+  const first = preferences(f.area, () => {})
+  const second = preferences(f.area, () => {})
+  assert.equal(await second.remoteEnabled(), false)
+  await first.save({ speed: 'slow' })
+  await first.save({ engine: 'remote' })
+  await new Promise<void>(resolve => setImmediate(resolve))
+  assert.equal(await second.remoteEnabled(), true)
+  await save({ 'pronuntia.v1.engine': 'local' })
+  assert.equal(await second.remoteEnabled(), false)
+  await first.save(defaults)
+  await new Promise<void>(resolve => setImmediate(resolve))
+  assert.equal(second.value.engine, 'local')
+  first.dispose()
+  second.dispose()
+  assert.equal(listeners.size, 0)
+})
+
+test('failed opt-in never gets retried by a speed change and a userscript grant is page-only', async () => {
+  const f = fixture()
+  const save = f.area.set
+  f.area.set = async () => { throw Error('quota') }
+  const store = preferences(f.area, () => {})
+  await store.save({ engine: 'remote' })
+  assert.equal(store.value.engine, 'local')
+  f.area.set = save
+  await store.save({ speed: 'slow' })
+  assert.equal((await f.reopen()).engine, 'local')
+  const temporary = preferences(undefined, () => {})
+  await temporary.save({ engine: 'remote' })
+  assert.equal(await temporary.remoteEnabled(), true)
+  temporary.dispose()
+  assert.equal(await temporary.remoteEnabled(), false)
+})
+
+test('a late read cannot restore an engine after a newer load or during revocation', async () => {
+  const f = fixture()
+  const store = preferences(f.area, () => {})
+  let release!: () => void
+  const wait = new Promise<void>(resolve => { release = resolve })
+  const get = f.area.get
+  f.area.get = async () => { await wait; return { 'pronuntia.v1.engine': 'remote' } }
+  const stale = store.load()
+  f.area.get = get
+  await store.load()
+  release()
+  await stale
+  assert.equal(store.value.engine, 'local')
+
+  await store.save({ engine: 'remote' })
+  f.area.get = async () => {
+    const saved = f.record
+    store.dispose()
+    return saved
+  }
+  assert.equal(await store.remoteEnabled(), false)
+})
+
+test('OpenAI voice and engine persist independently and reset clears every new field', async () => {
+  const f = fixture(chosen)
+  const store = preferences(f.area, () => {})
+  await store.save({ engine: 'openai', openAIVoice: 'cedar' })
+  assert.deepEqual(await f.reopen(), { ...chosen, engine: 'openai', openAIVoice: 'cedar' })
+  assert.equal(await store.remoteEnabled(), false)
+  await store.save({ openAIVoice: 'unsupported' })
+  assert.equal(store.value.openAIVoice, 'cedar')
+  await store.save(defaults)
+  assert.deepEqual(await f.reopen(), defaults)
 })

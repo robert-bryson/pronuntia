@@ -1,37 +1,59 @@
 import { observe, type Binding } from './inat/observe.ts'
-import { Controller } from './audio/controller.ts'
+import { Controller, type SpeechPort } from './audio/controller.ts'
 import { speechPort } from './audio/speech.ts'
 import { resolve } from './core/resolve.ts'
-import { catalog, media, storage } from './platform/package.ts'
+import { catalog, media, storage, remoteAccess } from './platform/package.ts'
 import { preferences, type Preferences } from './platform/preferences.ts'
 import { panelId } from './ui/controls.ts'
 import { createPanel } from './ui/panel.ts'
 
 function mount(previous?: Readonly<Preferences>) {
   let active: Binding | undefined
-  const store = preferences(storage, () => panel.updateSettings(), previous)
+  let engine = previous?.engine ?? 'local'
+  const store = preferences(storage, () => {
+    const changed = engine !== store.value.engine
+    engine = store.value.engine
+    // Invalidate pending permission checks and delayed recording fallbacks too.
+    if (changed) controller.stop()
+    panel.updateSettings(changed)
+  }, previous)
   const speech = speechPort(window, () => {
     panel.updateSettings()
     controller.voicesChanged()
-  }, () => store.value.voice)
+  }, () => ({
+    engine: store.value.engine === 'remote' ? 'remote' : 'local',
+    id: store.value.engine === 'remote' ? store.value.remoteVoice : store.value.voice
+  }), async () => await store.remoteEnabled() && (!remoteAccess || await remoteAccess.allowed()))
+  const openai = remoteAccess?.openai(() => store.value.openAIVoice)
+  const selectedSpeech: SpeechPort = {
+    availability: () => engine === 'openai' ? 'ready' : speech.availability(),
+    get startTimeout() { return engine === 'openai' ? 25000 : undefined },
+    start(text, rate, events) {
+      if (engine !== 'openai') return speech.start(text, rate, events)
+      if (!openai) return events.failed('setup')
+      openai.start(text, rate, events)
+    },
+    stop() { speech.stop(); openai?.stop() }
+  }
   const panel = createPanel({
-    settings: { store, voices: speech.voices, recordings: !!media },
+    settings: { store, voices: speech.voices, recordings: !!media, remoteAccess },
     getSpeaker: () => active?.control,
-    play(item, slow) {
+    play(item, slow, event) {
+      panel.updateSettings()
+      if (store.value.engine !== 'local' && !event.isTrusted) return
       // A React update can land between the last animation frame and a click.
       if (active) observer.refresh(active.label)
       if (!active) return
-      panel.updateSettings()
       controller.play(store.value.playback === 'speech' ? { text: item.text } : item, slow)
     },
-    choose(variant) {
+    choose(variant, event) {
       if (!active) return
       const { match } = active
-      panel.show(resolve(catalog, match.value, match.identityConflict, variant), false, false)
+      panel.show(resolve(catalog, match.value, match.identityConflict, variant), event)
     },
     close
   })
-  const controller = new Controller(speech, media, panel.report)
+  const controller = new Controller(selectedSpeech, media, panel.report)
   void store.load()
 
   function close(restoreFocus = false) {
@@ -47,7 +69,7 @@ function mount(previous?: Readonly<Preferences>) {
     active = binding
     const { control, match } = binding
     control.setAttribute('aria-expanded', 'true')
-    panel.show(resolve(catalog, match.value, match.identityConflict), event.shiftKey, event.detail === 0)
+    panel.show(resolve(catalog, match.value, match.identityConflict), event, event.shiftKey, event.detail === 0)
   }, binding => { if (binding === active) close() })
 
   return () => {
