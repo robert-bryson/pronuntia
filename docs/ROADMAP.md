@@ -11,6 +11,7 @@
 | C. Recordings | A synthetic WAV exercises validation, packaging, playback fallback, and rollback. | Obtain permission and review the first real clip. Check the installed extensions on the live site. |
 | D. Voice and speed | Implemented and tested. Extensions save local choices. The userscript keeps them for one page. | Retest on a second operating system. |
 | Optional remote speech | The simulated provider and local pairing tests passed. Two live OpenAI checks returned no audio. | Run [connection checks](../CONTRIBUTING.md#check-a-provider-connection). Verify audio, latency, and costs with permission before distribution. |
+| Firefox on macOS | [0.8.0 plan](PLAN-0.8.0.md) for an optional companion and Keychain storage. | Prove that Firefox can play a full-length test clip with Terminal and the companion window closed. |
 | Speech quality | Two installed voices completed California poppy. The comparison panel covers ten names. | Repeat in installed browsers on two systems. Compare audible endings, stress, and start delay. |
 | Firefox signing | [Local preparation](../CONTRIBUTING.md#prepare-firefox-signing-files-locally) produces verified source and unsigned archives. | Get approval before external submission. |
 | E. Distribution | The release workflow checks the new build against the verified checksum list. Test results and open checks are documented. | Finish the release checks before creating a remote, pushing a tag, or publishing. |
@@ -132,6 +133,15 @@ For any permission change, review the Firefox data declaration. Update the [priv
 - [x] Test both services with simulated responses, including errors, cancellation and incorrect provider selections.
 - [ ] Verify the providers with real accounts after approval. Check voice availability, audio, speed, stress and latency.
 
+## 0.8 — Start cloud speech on demand in Firefox on macOS
+
+Follow the [implementation plan](PLAN-0.8.0.md). Local stays the default. Keep the terminal helper available for existing installations and other platforms.
+
+- [ ] Prove that Firefox starts and stops the companion. Test a maximum-length clip with simulated audio.
+- [ ] Store provider credentials in macOS Keychain. Test Google token renewal and credential removal.
+- [ ] Add explicit provider consent for the companion. Preserve existing settings without enabling a new connection.
+- [ ] Test a signed installation across restarts. Verify updates, removal and rollback to 0.7.0.
+
 ## Firefox installation that survives a restart
 
 This work can start after A2. It is independent of catalog size. For personal use, try [Mozilla's unlisted signing option](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) before considering a public listing. Signing requires an external submission. Keep the project local until the owner approves it.
@@ -162,4 +172,4 @@ This work can start after A2. It is independent of catalog size. For personal us
 | Identify, other Explore layouts, localized pages, Edge, and Firefox for Android | Capture a minimal synthetic case for each layout. Test each browser and device directly. | Claim support for each target after checking links, gestures, keyboard focus, and dynamic updates. |
 | Community catalog | Collect corrections through the issue form and small data changes. Track review effort and package growth. | Consider independently signed catalog updates only if corrections or media size make bundled releases impractical. Keep a working offline copy. |
 
-Keep the two current iNaturalist hosts, top-frame access, and offline default. Keep credentials out of the browser. Telemetry, a hosted backend, and native apps remain outside this plan.
+Keep the two current iNaturalist hosts, top-frame access, and offline default. Keep provider credentials out of the extension. The optional Mac companion is the only planned native app. Telemetry and a hosted backend remain outside this plan.

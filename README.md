@@ -200,6 +200,7 @@ After a rebuild, reload the extension or replace the userscript. Then reload the
 ## Project documents
 
 - [Implementation roadmap and future features](docs/ROADMAP.md)
+- [0.8.0 plan for Firefox and macOS Keychain](docs/PLAN-0.8.0.md)
 - [Contribution and rollback instructions](CONTRIBUTING.md)
 - [Source and media credits](CREDITS.md)
 - [Release notes](docs/RELEASE.md)
