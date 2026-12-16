@@ -20,6 +20,11 @@ async function readKey() {
   }
 }
 
+// Never write a pairing secret to a redirected stream or a service log.
+if (!process.stdout.isTTY) {
+  console.error('Run the speech helper in an interactive terminal with no output redirection.')
+  process.exit(1)
+}
 const key = await readKey()
 if (!key || /\s/.test(key)) {
   console.error('Enter your OpenAI API key or set OPENAI_API_KEY.')

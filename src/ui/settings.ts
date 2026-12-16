@@ -30,7 +30,8 @@ export function createSettings({ store, voices, recordings, remoteAccess }: Sett
   }
 
   function field(title: string, options: Record<string, string> = {}) {
-    const label = element('label', title)
+    const label = element('label')
+    const caption = document.createTextNode(title)
     const select = element('select')
     select.setAttribute('aria-label', title)
     for (const [value, text] of Object.entries(options)) {
@@ -38,19 +39,18 @@ export function createSettings({ store, voices, recordings, remoteAccess }: Sett
       option.value = value
       select.append(option)
     }
-    label.append(select)
+    label.append(caption, select)
     details.append(label)
-    return select
+    return { label, select, caption }
   }
 
-  const engine = field('Speech engine', {
+  const { select: engine } = field('Speech engine', {
     local: 'Local · on this device', remote: 'Remote · browser voices',
     ...(remoteAccess ? { openai: 'OpenAI · your API key' } : {})
   })
   const consent = element('div', '', 'consent')
   const explanation = element('div')
   explanation.id = 'remote-explanation'
-  engine.setAttribute('aria-describedby', explanation.id)
   const allow = button('', async event => {
     if (!event.isTrusted) return
     if (pending === 'remote') {
@@ -79,17 +79,17 @@ export function createSettings({ store, voices, recordings, remoteAccess }: Sett
     render()
   }
 
-  const voice = field('Local English voice')
+  const { select: voice, label: voiceLabel, caption: voiceCaption } = field('Local English voice')
   voice.onchange = event => {
     if (voice.value && !voices().choices.some(v => voiceId(v) === voice.value)) return render()
     save(event, store.value.engine === 'remote' ? { remoteVoice: voice.value } : { voice: voice.value })
   }
   const aiVoice = remoteAccess ? field('OpenAI voice',
     Object.fromEntries(openAIVoices.map(id => [id, id[0]!.toUpperCase() + id.slice(1)]))) : null
-  if (aiVoice) aiVoice.onchange = event => save(event, { openAIVoice: aiVoice.value })
-  const speed = field('Default speed', { normal: 'Normal', slow: 'Slow' })
+  if (aiVoice) aiVoice.select.onchange = event => save(event, { openAIVoice: aiVoice.select.value })
+  const { select: speed } = field('Default speed', { normal: 'Normal', slow: 'Slow' })
   speed.onchange = event => save(event, { speed: speed.value === 'slow' ? 'slow' : 'normal' })
-  const playback = recordings ? field('Playback', { recording: 'Prefer recording', speech: 'Speech only' }) : null
+  const playback = recordings ? field('Playback', { recording: 'Prefer recording', speech: 'Speech only' }).select : null
   if (playback) playback.onchange = event => save(event, { playback: playback.value === 'speech' ? 'speech' : 'recording' })
   const row = element('div', '', 'row')
   const sample = button('Preview voice', preview)
@@ -109,6 +109,8 @@ export function createSettings({ store, voices, recordings, remoteAccess }: Sett
     const target = pending ?? current.engine
     engine.value = target
     consent.hidden = !pending && !ai
+    if (consent.hidden) engine.removeAttribute('aria-describedby')
+    else engine.setAttribute('aria-describedby', explanation.id)
     cancel.hidden = !pending
     allow.disabled = target === 'remote' && !list.hasRemote
     allow.textContent = target === 'openai' ? 'OpenAI setup' :
@@ -121,13 +123,13 @@ export function createSettings({ store, voices, recordings, remoteAccess }: Sett
     const title = remote ? 'Remote English voice' : 'Local English voice'
     if (voice.getAttribute('aria-label') !== title) {
       voice.setAttribute('aria-label', title)
-      voice.parentElement!.firstChild!.textContent = title
+      voiceCaption.data = title
     }
-    voice.parentElement!.hidden = ai || !!pending
+    voiceLabel.hidden = ai || !!pending
     renderVoices(voice, list, remote ? current.remoteVoice : current.voice)
     if (aiVoice) {
-      aiVoice.parentElement!.hidden = !ai || !!pending
-      aiVoice.value = current.openAIVoice
+      aiVoice.label.hidden = !ai || !!pending
+      aiVoice.select.value = current.openAIVoice
     }
     sample.disabled = !!pending
     speed.value = current.speed

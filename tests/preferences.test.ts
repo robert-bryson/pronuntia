@@ -17,6 +17,65 @@ function fixture(initial?: unknown) {
 }
 const chosen: Preferences = { ...defaults, voice: 'voice:1', playback: 'speech', speed: 'slow' }
 
+function observed() {
+  const f = fixture()
+  const listeners = new Set<(changes: Record<string, unknown>) => void>()
+  f.area.onChanged = { addListener: fn => listeners.add(fn), removeListener: fn => listeners.delete(fn) }
+  const write = f.area.set
+  f.area.set = async patch => {
+    const old = f.record
+    await write(patch)
+    const changes = Object.fromEntries(Object.entries(patch).map(([k, newValue]) => [k, { oldValue: old[k], newValue }]))
+    for (const listener of listeners) listener(changes)
+  }
+  return { area: f.area, listeners, write }
+}
+
+const flush = () => new Promise<void>(resolve => setImmediate(resolve))
+
+test('a failed speed edit cannot suppress revocation or restore a stale engine', async () => {
+  const { area } = observed()
+  await area.set({ 'pronuntia.v1.engine': 'openai' })
+  const store = preferences(area, () => {})
+  await store.load()
+  const write = area.set
+  area.set = async () => { throw Error('quota') }
+  await store.save({ speed: 'slow' })
+  area.set = write
+  await area.set({ 'pronuntia.v1.engine': 'local' })
+  await flush()
+  assert.equal(store.value.engine, 'local')
+  assert.equal(store.value.speed, 'slow')
+  assert.match(store.message, /this page only/)
+})
+
+test('voice-only edits reach open tabs and stale browser providers cannot play', async () => {
+  const { area, write } = observed()
+  await area.set({ 'pronuntia.v1.engine': 'remote' })
+  const store = preferences(area, () => {})
+  await store.load()
+  await area.set({ 'pronuntia.v1.remoteVoice': 'chosen' })
+  await flush()
+  assert.equal(store.value.remoteVoice, 'chosen')
+  assert.ok(await store.remoteEnabled())
+  await write({ 'pronuntia.v1.remoteVoice': 'new' })
+  assert.equal(await store.remoteEnabled(), false)
+})
+
+test('unchanged Firefox notifications and events queued before disposal do not reload settings', async () => {
+  const { area, listeners } = observed()
+  let reads = 0
+  area.get = async () => { reads++; return {} }
+  const store = preferences(area, () => {})
+  const [notify] = listeners
+  notify!({ 'pronuntia.v1.engine': { oldValue: 'local', newValue: 'local' } })
+  store.dispose()
+  notify!({ 'pronuntia.v1.engine': { newValue: 'remote' } })
+  await flush()
+  assert.equal(reads, 0)
+  assert.equal(store.value.engine, 'local')
+})
+
 test('settings persist across reloads and reset only the extension keys', async () => {
   const f = fixture({ ...chosen, history: ['sensitive'] })
   const store = preferences(f.area, () => {})
@@ -24,7 +83,9 @@ test('settings persist across reloads and reset only the extension keys', async 
   await store.load()
   assert.deepEqual(store.value, chosen)
   await store.save({ ...chosen, voice: 'voice:2' })
-  assert.deepEqual(f.record, {
+  const { 'pronuntia.v1.choice': selection, ...record } = f.record
+  assert.equal(typeof selection, 'string')
+  assert.deepEqual(record, {
     pronuntiaPreferences: defaults, 'pronuntia.v1.voice': 'voice:2',
     'pronuntia.v1.playback': 'speech', 'pronuntia.v1.speed': 'slow',
     'pronuntia.v1.engine': 'local', 'pronuntia.v1.remoteVoice': '', 'pronuntia.v1.openAIVoice': 'marin'
@@ -193,22 +254,15 @@ test('disposing while storage loads prevents updates to a new panel', async () =
 })
 
 test('revocation reaches open tabs and playback checks storage even when a notification is missed', async () => {
-  const f = fixture()
-  const listeners = new Set<(changes: Record<string, unknown>) => void>()
-  f.area.onChanged = { addListener: fn => listeners.add(fn), removeListener: fn => listeners.delete(fn) }
-  const save = f.area.set
-  f.area.set = async patch => {
-    await save(patch)
-    for (const listener of listeners) listener(patch)
-  }
-  const first = preferences(f.area, () => {})
-  const second = preferences(f.area, () => {})
+  const { area, listeners, write } = observed()
+  const first = preferences(area, () => {})
+  const second = preferences(area, () => {})
   assert.equal(await second.remoteEnabled(), false)
   await first.save({ speed: 'slow' })
   await first.save({ engine: 'remote' })
   await new Promise<void>(resolve => setImmediate(resolve))
   assert.equal(await second.remoteEnabled(), true)
-  await save({ 'pronuntia.v1.engine': 'local' })
+  await write({ 'pronuntia.v1.engine': 'local' })
   assert.equal(await second.remoteEnabled(), false)
   await first.save(defaults)
   await new Promise<void>(resolve => setImmediate(resolve))

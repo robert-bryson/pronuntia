@@ -47,7 +47,7 @@ test('Firefox rebuild sources include the lockfile and omit drafts, editor notes
   const files = unzipSync(zip)
   for (const path of ['package-lock.json', 'tsconfig.json', 'README.md', 'src/main.ts', 'src/platform/preferences.ts',
     'src/audio/media.ts', 'scripts/build.ts', 'contracts/entry.schema.json', 'src/extension/background.ts',
-    'src/extension/consent.ts', 'src/extension/consent.html']) assert.ok(files[path], path)
+    'src/platform/consent.ts', 'src/extension/consent.ts', 'src/extension/consent.html']) assert.ok(files[path], path)
   assert.doesNotMatch(Object.keys(files).join(' '), /(?:local|research|fixtures|tools|tests|node_modules)\//)
   const entry = Buffer.from(files['catalog/entries/00000000.json']!).toString()
   assert.doesNotMatch(entry, /editor notes|poppy-en-us-a|draft sentinel/)

@@ -51,6 +51,10 @@ for (const [name, entries] of Object.entries({
   'non-HTTPS reference': [{ ...draft, variants: [{ ...base, references: ['javascript:alert(1)'] }] }],
   'credential reference': [{ ...draft, variants: [{ ...base, references: ['https://example.com@evil.invalid/'] }] }],
   'markup in speech': [{ ...draft, variants: [{ ...base, speakAs: '<speak/>' }] }],
+  'too much speech after hybrid expansion': [{ ...draft, variants: [{ ...reviewed, speakAs: 'a'.repeat(299) + '×' }] }],
+  'too much word speech after hybrid expansion': [{ ...draft, variants: [{ ...reviewed, words: [
+    { word: 'californica', hint: 'word', speakAs: 'b'.repeat(299) + '×' }
+  ] }] }],
   'unrelated practice hint': [{ ...draft, variants: [{ ...base, words: [{word:'Pinus',hint:'x',speakAs:'y'}] }] }]
 })) test('catalog rejects ' + name, () => assert.throws(() => compile(entries)))
 

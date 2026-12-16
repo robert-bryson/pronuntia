@@ -24,5 +24,7 @@ test('release documents can travel together without the source tree', () => {
     for (const link of localLinks(file)) assert.ok(assets.includes(link), file + ' links to ' + link)
   }
   const notes = readFileSync('docs/RELEASE.md', 'utf8')
-  assert.ok(notes.includes(pkg.name + '-' + pkg.version + '-firefox.xpi'))
+  for (const target of ['firefox.xpi', 'chromium.zip']) {
+    assert.ok(notes.includes(pkg.name + '-' + pkg.version + '-' + target))
+  }
 })

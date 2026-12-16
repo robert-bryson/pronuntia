@@ -3,6 +3,7 @@ import { practiceWords, type Decision, type Playback } from '../core/resolve.ts'
 import { button, element, icon, panelId } from './controls.ts'
 import { collapseEmptyBodyCarets, listenForEscape } from './keyboard.ts'
 import { createSettings, type Settings } from './settings.ts'
+import { engineNames } from '../platform/preferences.ts'
 import { panelStyles, speakerStyles } from './styles.ts'
 
 function reference(title: string, url: string) {
@@ -15,7 +16,8 @@ function reference(title: string, url: string) {
 
 type Actions = {
   settings: Settings
-  play(item: Playback, slow: boolean, event: Event): void
+  canPlay(event: Event): boolean
+  play(item: Playback, slow: boolean): void
   choose(variant: string, event: Event): void
   getSpeaker(): HTMLButtonElement | undefined
   close(restoreFocus: boolean): void
@@ -43,15 +45,16 @@ export function createPanel(actions: Actions) {
 
   let plan: Decision
   let last: Playback
-  let retryItem: Playback
+  let retryRequest: { item: Playback; slow: boolean } | undefined
   let slow = false
   function play(item: Playback, event: Event, slower = false) {
+    if (!actions.canPlay(event) || host.hidden) return
     last = item
     slow = slower || actions.settings.store.value.speed === 'slow'
     for (const child of words.children) {
       child.toggleAttribute('data-current', child.textContent === item.label && item !== plan)
     }
-    actions.play(item, slow, event)
+    actions.play(item, slow)
   }
 
   const section = element('section')
@@ -63,7 +66,11 @@ export function createPanel(actions: Actions) {
   status.setAttribute('aria-atomic', 'true')
   const variants = element('select')
   variants.setAttribute('aria-label', 'Reading')
-  variants.addEventListener('change', event => actions.choose(variants.value, event))
+  variants.addEventListener('change', event => {
+    if (host.hidden) return
+    if (actions.canPlay(event)) actions.choose(variants.value, event)
+    else variants.value = plan.reading?.id ?? ''
+  })
   const links = element('div', '', 'links')
   const row = element('div', '', 'row actions')
   const replay = button('Replay', event => play(plan, event))
@@ -71,7 +78,9 @@ export function createPanel(actions: Actions) {
   replay.prepend(icon('replay'))
   const slower = button('Slower', event => play(plan, event, true))
   slower.prepend(icon('slow'))
-  const retry = button('Retry', event => actions.play(retryItem, slow, event))
+  const retry = button('Retry', event => {
+    if (retryRequest && actions.canPlay(event) && !host.hidden) actions.play(retryRequest.item, retryRequest.slow)
+  })
   retry.hidden = true
   row.append(replay, slower, retry)
   const practice = element('div', '', 'practice')
@@ -105,9 +114,9 @@ export function createPanel(actions: Actions) {
       if (!host.hidden) settings.render()
       if (engineChanged && !host.hidden) {
         retry.hidden = true
+        retryRequest = undefined
         const engine = actions.settings.store.value.engine
-        const name = { local: 'Local', remote: 'Remote', openai: 'OpenAI' }[engine]
-        status.textContent = name + ' speech selected. Choose Replay.'
+        status.textContent = engineNames[engine] + ' speech selected. Choose Replay.'
       }
     },
     show(decision: Decision, event: Event, slower = false, keyboard = false) {
@@ -147,12 +156,13 @@ export function createPanel(actions: Actions) {
       hint.hidden = !currentHint
       // A failed recording may have fallen back to blocked speech. Retry the
       // failed operation immediately, while the click still grants activation.
-      retryItem = state.source === 'speech' && last.file ? { ...last, file: undefined } : last
+      const item = state.source === 'speech' && last.file ? { ...last, file: undefined } : last
+      retryRequest = state.retry === 'ready' ? { item, slow } : undefined
       retry.hidden = state.retry === 'none'
       retry.disabled = state.retry === 'waiting'
       credit.hidden = !clip
     },
-    hide() { host.hidden = true },
+    hide() { host.hidden = true; retryRequest = undefined },
     dispose() {
       stopListening()
       host.remove()

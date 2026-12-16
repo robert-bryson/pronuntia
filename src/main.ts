@@ -1,5 +1,5 @@
 import { observe, type Binding } from './inat/observe.ts'
-import { Controller, type SpeechPort } from './audio/controller.ts'
+import { Controller } from './audio/controller.ts'
 import { speechPort } from './audio/speech.ts'
 import { resolve } from './core/resolve.ts'
 import { catalog, media, storage, remoteAccess } from './platform/package.ts'
@@ -10,40 +10,39 @@ import { createPanel } from './ui/panel.ts'
 function mount(previous?: Readonly<Preferences>) {
   let active: Binding | undefined
   let engine = previous?.engine ?? 'local'
-  const store = preferences(storage, () => {
-    const changed = engine !== store.value.engine
+  const store = preferences(storage, initial => {
+    const changed = !initial && engine !== store.value.engine
     engine = store.value.engine
     // Invalidate pending permission checks and delayed recording fallbacks too.
     if (changed) controller.stop()
     panel.updateSettings(changed)
   }, previous)
-  const speech = speechPort(window, () => {
-    panel.updateSettings()
-    controller.voicesChanged()
-  }, () => ({
-    engine: store.value.engine === 'remote' ? 'remote' : 'local',
-    id: store.value.engine === 'remote' ? store.value.remoteVoice : store.value.voice
-  }), async () => await store.remoteEnabled() && (!remoteAccess || await remoteAccess.allowed()))
-  const openai = remoteAccess?.openai(() => store.value.openAIVoice)
-  const selectedSpeech: SpeechPort = {
-    availability: () => engine === 'openai' ? 'ready' : speech.availability(),
-    get startTimeout() { return engine === 'openai' ? 25000 : undefined },
-    start(text, rate, events) {
-      if (engine !== 'openai') return speech.start(text, rate, events)
-      if (!openai) return events.failed('setup')
-      openai.start(text, rate, events)
-    },
-    stop() { speech.stop(); openai?.stop() }
+  function browserSpeech(mode: 'local' | 'remote') {
+    return speechPort(window, () => {
+      if (mode === (engine === 'remote' ? 'remote' : 'local')) panel.updateSettings()
+      if (controller === controllers[mode]) controller.voicesChanged()
+    }, () => ({ engine: mode, id: mode === 'remote' ? store.value.remoteVoice : store.value.voice }),
+    async () => (!remoteAccess || await remoteAccess.allowed()) && await store.remoteEnabled())
   }
+  const local = browserSpeech('local')
+  const remote = browserSpeech('remote')
+  const openai = remoteAccess?.openai(() => store.value.openAIVoice)
+  const canPlay = (event: Event) => event.isTrusted || engine === 'local'
   const panel = createPanel({
-    settings: { store, voices: speech.voices, recordings: !!media, remoteAccess },
+    settings: { store, voices: () => (engine === 'remote' ? remote : local).voices(), recordings: !!media, remoteAccess },
+    canPlay,
     getSpeaker: () => active?.control,
-    play(item, slow, event) {
+    play(item, slow) {
       panel.updateSettings()
-      if (store.value.engine !== 'local' && !event.isTrusted) return
       // A React update can land between the last animation frame and a click.
       if (active) observer.refresh(active.label)
       if (!active) return
+      // Bind the engine for this request, including any recording fallback.
+      // A late initial settings read applies only to the next request.
+      const selected = controllers[engine]
+      if (!selected) return
+      if (controller !== selected) controller.stop()
+      controller = selected
       controller.play(store.value.playback === 'speech' ? { text: item.text } : item, slow)
     },
     choose(variant, event) {
@@ -53,7 +52,12 @@ function mount(previous?: Readonly<Preferences>) {
     },
     close
   })
-  const controller = new Controller(selectedSpeech, media, panel.report)
+  const controllers = {
+    local: new Controller(local, media, panel.report),
+    remote: new Controller(remote, media, panel.report),
+    openai: openai && new Controller(openai, media, panel.report)
+  }
+  let controller = controllers.local
   void store.load()
 
   function close(restoreFocus = false) {
@@ -65,6 +69,7 @@ function mount(previous?: Readonly<Preferences>) {
   }
 
   const observer = observe((binding, event) => {
+    if (!canPlay(event)) return
     if (active) close()
     active = binding
     const { control, match } = binding
@@ -76,7 +81,8 @@ function mount(previous?: Readonly<Preferences>) {
     close()
     observer.dispose()
     store.dispose()
-    speech.dispose()
+    local.dispose()
+    remote.dispose()
     panel.dispose()
     return store.value
   }

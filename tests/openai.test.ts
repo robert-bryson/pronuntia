@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
 import { spawnSync } from 'node:child_process'
 import https, { type RequestOptions } from 'node:https'
-import { buildHelper } from '../scripts/helper.ts'
+import { buildHelper, verifyHelperImports } from '../scripts/helper.ts'
 import { WebSocket } from 'ws'
 import { serve } from '../tools/openai/server.ts'
 import { synthesize } from '../tools/openai/realtime.ts'
@@ -12,11 +12,22 @@ import { decodeSpeech, openAIPort } from '../src/audio/pcm.ts'
 import { relay } from '../src/extension/relay.ts'
 import type { SpeechChannel } from '../src/extension/api.ts'
 
-const sample = { text: 'Semele decisa', rate: 0.9, voice: 'marin' }
+const sample: Request = { text: 'Semele decisa', rate: 0.9, voice: 'marin' }
+function delivery(request: Request, signal = new AbortController().signal, authorized = async () => true) {
+  return { request, signal, authorized }
+}
+
 const code = 'fixture-pairing-code-123'
 const pcm = Buffer.from([0, 64, 0, 32, 0, 0]).toString('base64')
 
-test('the standalone helper builds reproducibly and exits without an API key', async () => {
+test('the release helper may depend only on built-in Node modules', () => {
+  verifyHelperImports([{ path: 'node:crypto' }, { path: 'stream' }])
+  for (const path of ['ws', './secret.js']) {
+    assert.throws(() => verifyHelperImports([{ path: 'node:crypto' }, { path }]), /Unexpected runtime dependency/)
+  }
+})
+
+test('the standalone helper builds reproducibly and refuses redirected output with or without a key', async () => {
   const helper = await buildHelper()
   assert.deepEqual(await buildHelper(), helper)
   assert.match(helper.toString(), /Permission is hereby granted/)
@@ -24,8 +35,14 @@ test('the standalone helper builds reproducibly and exits without an API key', a
     env: { OPENAI_API_KEY: '' }, input: helper, encoding: 'utf8'
   })
   assert.equal(result.status, 1)
-  assert.match(result.stderr, /^Enter your OpenAI API key/)
+  assert.match(result.stderr, /interactive terminal/)
   assert.equal(result.stdout, '')
+  const redirected = spawnSync(process.execPath, ['--input-type=module'], {
+    env: { OPENAI_API_KEY: 'fixture' }, input: helper, encoding: 'utf8', timeout: 1500
+  })
+  assert.equal(redirected.stdout, '')
+  assert.equal(redirected.status, 1)
+  assert.match(redirected.stderr, /interactive terminal/)
 })
 
 test('OpenAI request accepts only short speech text, supported voices and preset rates', () => {
@@ -44,7 +61,7 @@ test('an unverified helper never receives the code or the selected speech text',
       send(value: string) { sent.push(value) },
       close() { this.readyState = WebSocket.CLOSED }
     }
-    const result = relay(code, sample, undefined, () => socket as unknown as globalThis.WebSocket)
+    const result = relay(code, delivery(sample), () => socket as unknown as globalThis.WebSocket)
     if (failure === 'closed') socket.close()
     const data = failure === 'binary' ? new Uint8Array() : failure === 'malformed' ? 'bad' : crypto.randomUUID()
     await socket.onmessage({ data })
@@ -89,23 +106,68 @@ test('the real helper only accepts authenticated extension connections and cance
     'ws://127.0.0.1:' + address.port + '/speech', { origin }
   ) as unknown as globalThis.WebSocket
   const denied = { error: 'setup' }
-  assert.deepEqual(await relay(code, sample, undefined, connect('https://www.inaturalist.org')), denied)
-  assert.deepEqual(await relay('incorrect', sample, undefined, connect()), denied)
-  assert.equal(await relay(code, null, undefined, connect()), 'paired')
-  assert.deepEqual(await relay(code, { ...sample, text: '<bad>' }, undefined, connect()), denied)
+  const blocked = delivery(sample, undefined, async () => false)
+  assert.deepEqual(await relay(code, blocked, connect()), { error: 'consent' })
+  const controller = new AbortController()
+  const cancelledCheck = delivery(sample, controller.signal, async () => {
+    controller.abort()
+    return true
+  })
+  assert.deepEqual(await relay(code, cancelledCheck, connect()), denied)
+  assert.deepEqual(await relay(code, delivery(sample), connect('https://www.inaturalist.org')), denied)
+  assert.deepEqual(await relay('incorrect', delivery(sample), connect()), denied)
+  assert.equal(await relay(code, null, connect()), 'paired')
+  assert.deepEqual(await relay(code, delivery({ ...sample, text: '<bad>' }), connect()), denied)
   assert.equal(received.length, 0)
-  assert.deepEqual(await relay(code, sample, undefined, connect('chrome-extension://test')), { pcm })
+  assert.deepEqual(await relay(code, delivery(sample), connect('chrome-extension://test')), { pcm })
   assert.deepEqual(received, [sample])
-  assert.deepEqual(await relay(code, { ...sample, text: 'Pinus' }, undefined, connect()), { error: 'quota' })
-  assert.deepEqual(await relay(code, { ...sample, text: 'Acer' }, undefined, connect()), { error: 'provider' })
-  assert.deepEqual(await relay(code, { ...sample, text: 'Quercus' }, undefined, connect()), denied)
+  assert.deepEqual(await relay(code, delivery({ ...sample, text: 'Pinus' }), connect()), { error: 'quota' })
+  assert.deepEqual(await relay(code, delivery({ ...sample, text: 'Acer' }), connect()), { error: 'provider' })
+  assert.deepEqual(await relay(code, delivery({ ...sample, text: 'Quercus' }), connect()), denied)
   const abort = new AbortController()
-  const result = relay(code, { ...sample, text: 'Rosa' }, abort.signal, connect())
+  const result = relay(code, delivery({ ...sample, text: 'Rosa' }, abort.signal), connect())
   await started
   abort.abort()
   assert.deepEqual(await result, denied)
   await cancelled
-  assert.deepEqual(await relay(code, sample, abort.signal, connect()), denied)
+  assert.deepEqual(await relay(code, delivery(sample, abort.signal), connect()), denied)
+})
+
+test('the built-in relay endpoint is loopback-only and malformed handshakes close cleanly', async t => {
+  const server = serve(code, async () => assert.fail('Unexpected synthesis'), 0)
+  t.after(() => { for (const peer of server.clients) peer.terminate(); server.close() })
+  await once(server, 'listening')
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  const endpoint = 'ws://127.0.0.1:' + address.port + '/speech'
+  const options = { origin: 'moz-extension://test' }
+  class TestSocket extends WebSocket {
+    constructor(url: string) {
+      assert.equal(url, 'ws://127.0.0.1:39761/speech')
+      super(endpoint, options)
+    }
+  }
+  const original = globalThis.WebSocket
+  Object.defineProperty(globalThis, 'WebSocket', { configurable: true, writable: true, value: TestSocket })
+  t.after(() => { globalThis.WebSocket = original })
+  assert.equal(await relay(code, null), 'paired')
+
+  const invalid = new WebSocket(endpoint, options)
+  await once(invalid, 'message')
+  invalid.send('invalid JSON')
+  assert.equal((await once(invalid, 'close'))[0], 1008)
+
+  const oversized = new WebSocket(endpoint, options)
+  await once(oversized, 'message')
+  oversized.send('x'.repeat(4097))
+  await once(oversized, 'close')
+
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const idle = new WebSocket(endpoint, options)
+  await once(idle, 'message')
+  const closed = once(idle, 'close')
+  t.mock.timers.tick(24000)
+  await closed
 })
 
 function provider() {
@@ -175,6 +237,8 @@ test('cancellation, incomplete audio, bounded responses and provider failures ne
     (p: ReturnType<typeof provider>) => p.stop.abort(),
     (p: ReturnType<typeof provider>) => p.socket.emit('error', Error('secret')),
     (p: ReturnType<typeof provider>) => p.socket.emit('message', 'bad JSON'),
+    (p: ReturnType<typeof provider>) => p.send('response.output_audio.delta', { delta: 'AQI=trailing' }),
+    (p: ReturnType<typeof provider>) => p.send('response.output_audio.delta', { delta: [] }),
     (p: ReturnType<typeof provider>) => p.send('response.done', { response: { status: 'incomplete' } }),
     (p: ReturnType<typeof provider>) => p.send('response.output_audio.delta', { delta: Buffer.alloc(maxBytes + 1).toString('base64') }),
     (p: ReturnType<typeof provider>) => p.send('error', { error: { code: 'invalid_api_key', message: 'secret' } })
@@ -221,6 +285,7 @@ test('OpenAI playback closes the channel, stops audio and rejects stale or faile
     postMessage(message) { assert.deepEqual(message, sample) }
   }
   const port = openAIPort(() => channel, () => 'marin')
+  assert.equal(port.availability(), 'ready')
   const begin = () => port.start(sample.text, sample.rate, {
     started() { calls.push('started') }, ended() { calls.push('ended') }, failed(error) { calls.push(error) }
   })
@@ -232,12 +297,15 @@ test('OpenAI playback closes the channel, stops audio and rejects stale or faile
   const late = receive
   port.stop()
   late({ pcm })
+  disconnected()
   begin()
   await Promise.resolve()
   receive({ pcm })
   disconnected()
   receive({ pcm })
-  source.onended!()
+  const ended = source.onended!
+  ended()
+  ended()
   assert.deepEqual(calls, ['close', 'close', 'play', 'started', 'close', 'ended'])
   begin()
   await Promise.resolve()
@@ -252,6 +320,7 @@ test('OpenAI playback closes the channel, stops audio and rejects stale or faile
   }
   source.start = () => { throw Error('Cannot start') }
   source.stop = () => { throw Error('Not started') }
+  Context.prototype.close = async () => { throw Error('Already closed') }
   begin()
   await Promise.resolve()
   receive({ pcm })

@@ -1,6 +1,7 @@
 import { openAIVoices } from '../audio/openai.ts'
 
 export type Engine = 'local' | 'remote' | 'openai'
+export const engineNames = { local: 'Local', remote: 'Remote', openai: 'OpenAI' } as const
 
 export type Preferences = {
   version: 1
@@ -32,6 +33,11 @@ const fields = ['voice', 'playback', 'speed', 'engine', 'remoteVoice', 'openAIVo
 const key = (field: typeof fields[number]) => 'pronuntia.v1.' + field
 const keys = [legacy, ...fields.map(key)]
 export const engineKey = key('engine')
+// A fresh choice also identifies Reset while Local is already selected.
+export const choiceKey = 'pronuntia.v1.choice'
+export function engineChoice(engine: Engine, id = crypto.randomUUID()) {
+  return { [engineKey]: engine, [choiceKey]: id }
+}
 
 function decode(value: unknown, fromLegacy = false): Preferences | undefined {
   if (!value || typeof value !== 'object') return
@@ -47,7 +53,7 @@ function decode(value: unknown, fromLegacy = false): Preferences | undefined {
   return { version, engine, voice, remoteVoice, openAIVoice, playback, speed }
 }
 
-async function read(area: StorageArea) {
+async function readPreferences(area: StorageArea) {
   const raw = await area.get(keys)
   const base = raw[legacy] === undefined ? defaults : decode(raw[legacy], true)
   if (!base) return
@@ -59,7 +65,7 @@ async function read(area: StorageArea) {
 }
 
 function encode(edits: Partial<Preferences>) {
-  const update: Record<string, unknown> = {}
+  const update: Record<string, unknown> = edits.engine ? engineChoice(edits.engine) : {}
   for (const field of fields) {
     if (Object.hasOwn(edits, field)) update[key(field)] = edits[field]
   }
@@ -68,7 +74,7 @@ function encode(edits: Partial<Preferences>) {
   return update
 }
 
-export function preferences(area: StorageArea | undefined, changed: () => void, initial = defaults) {
+export function preferences(area: StorageArea | undefined, changed: (initial?: boolean) => void, initial = defaults) {
   let value: Preferences = { ...initial }
   let message = area ? 'Loading settings…' : 'For this page only.'
   let revision = 0
@@ -77,11 +83,11 @@ export function preferences(area: StorageArea | undefined, changed: () => void, 
   let disposed = false
   let pending = 0
 
-  async function load() {
+  async function load(firstRead = true) {
     if (!area) return
     const before = ++revision
     try {
-      const saved = await read(area)
+      const saved = await readPreferences(area)
       if (before !== revision || disposed) return
       value = saved ?? { ...defaults }
       message = saved ? 'Saved on this device.' : 'Invalid settings. Using defaults.'
@@ -90,15 +96,31 @@ export function preferences(area: StorageArea | undefined, changed: () => void, 
       value = { ...defaults }
       message = 'Could not read settings. Using defaults.'
     }
-    changed()
+    // Keep unrelated edits in this tab without ignoring a remote opt-out.
+    if (Object.keys(unsaved).length) {
+      value = { ...value, ...unsaved }
+      message = 'Could not save. Changes apply to this page only.'
+    }
+    changed(firstRead)
   }
 
-  // A reset or change of engine in another tab must also apply here.
+  // Firefox can report unchanged keys. Only reload for actual settings edits.
   function synced(changes: Record<string, unknown>) {
-    if (!Object.hasOwn(changes, engineKey) || disposed) return
-    if (pending) {
-      void writes.then(() => { if (!disposed && !pending && !Object.keys(unsaved).length) void load() })
-    } else if (!Object.keys(unsaved).length) void load()
+    if (disposed) return
+    let refresh = false
+    for (const field of fields) {
+      const change = changes[key(field)] as { oldValue?: unknown; newValue?: unknown } | undefined
+      if (!change || change.newValue === change.oldValue) continue
+      refresh = true
+      delete unsaved[field]
+      if (field === 'engine' && value.engine !== 'local' && change.newValue !== value.engine) {
+        value = { ...value, engine: 'local' }
+        changed()
+      }
+    }
+    if (!refresh) return
+    if (pending) void writes.then(() => { if (!disposed && !pending) void load(false) })
+    else void load(false)
   }
   area?.onChanged?.addListener(synced)
 
@@ -116,7 +138,7 @@ export function preferences(area: StorageArea | undefined, changed: () => void, 
       writes = writes.then(async () => {
         const edits = { ...unsaved, ...patch }
         try {
-          const latest = await read(area)
+          const latest = await readPreferences(area)
           const next = decode({ ...(latest ?? defaults), ...edits })!
           if (id === revision) value = next
           await area.set(encode(latest ? edits : next))
@@ -147,8 +169,8 @@ export function preferences(area: StorageArea | undefined, changed: () => void, 
       if (disposed || value.engine !== 'remote') return false
       if (!area) return true
       await writes
-      const saved = await read(area)
-      return !disposed && value.engine === 'remote' && saved?.engine === 'remote'
+      const saved = await readPreferences(area)
+      return !disposed && value.engine === 'remote' && saved?.engine === 'remote' && saved.remoteVoice === value.remoteVoice
     },
     load, save,
     dispose() {

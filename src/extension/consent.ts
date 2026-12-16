@@ -1,6 +1,6 @@
 import { englishVoices } from '../audio/speech.ts'
-import { engineKey, type Engine } from '../platform/preferences.ts'
-import { api, firefox, pairingKey } from './api.ts'
+import { engineNames, type Engine } from '../platform/preferences.ts'
+import { api, consent, firefox, permission } from './api.ts'
 import { relay } from './relay.ts'
 
 const allow = document.querySelector<HTMLButtonElement>('#allow')!
@@ -45,28 +45,34 @@ async function setup() {
 async function choose(engine: Engine) {
   if (engine === 'remote' && (!firefox || !englishVoices(window.speechSynthesis).hasRemote)) return updateVoices()
   if (engine === 'openai' && !code.reportValidity()) return
+  const token = engine === 'openai' ? code.value : undefined
+  code.value = ''
   busy(true)
   try {
-    // Firefox requires a native request directly from an extension page click.
-    if (firefox && engine !== 'local' && !await api.permissions.request({ data_collection: ['websiteContent'] })) {
-      result.textContent = 'Permission denied. Your engine selection did not change.'
-      return
-    }
-    if (engine === 'openai') {
-      const token = code.value.trim()
-      code.value = ''
-      result.textContent = 'Checking the local helper…'
-      if (await relay(token, null) !== 'paired') {
-        result.textContent = 'Could not pair. Check that the helper is running and copy its current pairing code.'
+    if (engine === 'local') {
+      await consent.useLocal()
+    } else {
+      // Start the permission request within the native click, before any await.
+      const [previous, granted] = await Promise.all([
+        consent.selection(), !firefox || api.permissions.request({ data_collection: ['websiteContent'] })
+      ])
+      if (!granted) {
+        result.textContent = 'Permission denied. Your engine selection did not change.'
         return
       }
-      await api.storage.session.set({ [pairingKey]: token })
-    } else {
-      await api.storage.session?.remove(pairingKey)
+      if (token) {
+        result.textContent = 'Checking the local helper…'
+        if (await relay(token, null) !== 'paired') {
+          result.textContent = 'Could not pair. Check that the helper is running and copy its current pairing code.'
+          return
+        }
+      }
+      if (!await permission() || !await consent.commit(previous, engine, token)) {
+        result.textContent = 'Settings or permissions changed during setup. Check your selection and try again.'
+        return
+      }
     }
-    await api.storage.local.set({ [engineKey]: engine })
-    const name = { local: 'Local', remote: 'Remote', openai: 'OpenAI' }[engine]
-    result.textContent = name + ' speech selected. Return to iNaturalist and choose Replay.'
+    result.textContent = engineNames[engine] + ' speech selected. Return to iNaturalist and choose Replay.'
   } catch {
     result.textContent = 'Could not save your choice. Check extension permissions and try again.'
   } finally { busy(false) }

@@ -67,6 +67,10 @@ export function speechText(name: string) {
   return normalize(name.replaceAll('×', ' cross '))
 }
 
+export function validSpeechText(text: unknown): text is string {
+  return typeof text === 'string' && !!text.trim() && text.length <= 300 && !/[<>\p{Cc}]/u.test(text)
+}
+
 export function resolve(catalog: Catalog, candidate: Candidate, conflict: boolean,
   requested: string | null = null, locale = 'en-US'): Decision {
   const record = conflict ? undefined : lookup(catalog, candidate)
@@ -85,6 +89,6 @@ export function resolve(catalog: Catalog, candidate: Candidate, conflict: boolea
 export function practiceWords(plan: Decision): Playback[] {
   return practiceTokens(plan.label).map(label => {
     const guide = plan.reading?.words?.find(entry => entry.word === label)
-    return { label, text: guide?.speakAs ?? label, hint: guide?.hint, guided: !!guide }
+    return { label, text: speechText(guide?.speakAs ?? label), hint: guide?.hint, guided: !!guide }
   })
 }

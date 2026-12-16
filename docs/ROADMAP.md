@@ -1,12 +1,12 @@
 # Pronuntia implementation roadmap
 
-**0.5.0 is a local preview.** The [release notes](RELEASE.md) cover optional remote engines. The [engineering review](REVIEW.md) covers 0.4.1. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
+**0.5.1 is a local preview.** The [release notes](RELEASE.md) describe the optional engines. The [engineering review](REVIEW.md) covers consent and playback fixes. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
 
 ### Progress on December 15, 2026
 
 | Work | Status | Next check |
 | --- | --- | --- |
-| A. Desktop verification | The [test log](TESTED.md) covers the 0.4.0 installations, 0.4.2 List layout, and a 0.5.0 Firefox test on California poppy. | Run Playwright outside the current sandbox. Test 0.5.0 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
+| A. Desktop verification | The [test log](TESTED.md) covers the 0.4.0 installations, 0.4.2 List layout, 0.5.0 Firefox test on California poppy, and 0.5.1 local tests. | Run Playwright on a host that can start both browsers. Test 0.5.1 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
 | B. Reviewed readings | The [listening tool](../CONTRIBUTING.md#compare-two-pronunciations) covers all ten names. Tests exercise reviewed variants in all three builds. | Compare California poppy with a reference on two systems. Keep each proposal out of releases until a reviewer approves it. |
 | C. Recordings | A synthetic WAV exercises validation, packaging, playback fallback, and rollback. | Obtain permission and review the first real clip. Check the installed extensions on the live site. |
 | D. Voice and speed | Implemented and tested. Extensions save local choices. The userscript keeps them for one page. | Retest on a second operating system. |
@@ -110,6 +110,7 @@ For any permission change, review the Firefox data declaration. Update the [priv
 - [x] Keep Local as the default for new installations and upgrades. Require an explicit opt-in for remote browser voices.
 - [x] Add an OpenAI option to both extensions. Keep the key in the [local helper](../tools/openai/main.ts). Limit access to paired requests. Show the AI disclosure and billing notice.
 - [x] Keep the listening tool local. Restrict the userscript to browser voices. Update [privacy](../PRIVACY.md), permission checks, and Reset.
+- [x] Test permission changes during setup and playback. Bind the session code to the saved choice. Check the selected browser voice across tabs before speech starts.
 - [ ] Check real provider output with permission to send names and use a billed API account. Measure the first audio delay and compare the same names at both speeds. Repeat on a second system.
 
 ## Firefox installation that survives a restart

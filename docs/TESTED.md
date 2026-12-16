@@ -1,5 +1,22 @@
 # Pronuntia test log
 
+## 0.5.1 local preview
+
+December 15, 2026. Tests used macOS on Apple silicon, Node.js 24.22.3, and npm 11.21.3.
+
+| Check | Result |
+| --- | --- |
+| Consent and storage | Tests ran the generated Firefox and Chromium setup scripts with simulated extension APIs. Pairing alone sent no speech. Tests interrupted setup with Reset, permission loss, and a failed save. No interrupted setup activated a new code. |
+| Pending speech | A simulated helper delayed its final proof. After Firefox permission loss or Reset, the helper received no speech text. A second test omitted the permission notification. The final check still blocked delivery. |
+| Generated userscript | The in-app browser ran a local California poppy page with simulated voices. Local ran first at 0.90. Cancel and opt-in added no speech requests. The remote preview ran at 0.90. |
+| Retry and keyboard | The fixture failed the slow request and simulated page clicks on white sage and a practice word. The heading stayed on California poppy. Retry repeated the full scientific name at 0.62. Word practice used 0.90. Reset and Replay used Local. Escape returned focus to the poppy speaker. |
+| 500-card fixture | After 100 replacements, the in-app browser reported 500 speakers, zero detached controls, and zero full scans. The 95th percentile was 0.30 ms per update. |
+| Standalone helper | In an empty folder, the helper hid a test credential and paired over loopback. The test stopped before speech. With redirected output, the helper stopped before displaying a code. |
+| Build | Catalog validation, TypeScript, and the listening build passed. Firefox lint reported zero errors, warnings, or notices. The source rebuild matched the unsigned XPI. Both checksum lists passed. The full and production npm audits reported zero vulnerabilities. |
+| Playwright 1.65.2 | Blocked. Chromium and Firefox both exited with `SIGABRT` during launch in the macOS sandbox. None of the five cases reached its page assertions. They remain enabled in CI. |
+
+This run used local fixtures. It did not install 0.5.1 in a browser profile, visit live iNaturalist, or use a real provider key. The [installation checks](#checks-before-a-public-release) and real provider audio tests remain open.
+
 ## 0.5.0 local preview
 
 December 15, 2026. Tests used macOS on Apple silicon, Firefox 162.0, Node.js 24.22.3, and npm 11.21.3. The Firefox test used a temporary unpacked copy with a separate name and Gecko ID. The existing Pronuntia copy stayed installed. The test copy was removed after the run.
@@ -115,8 +132,9 @@ Run `npm run test:coverage` to repeat the Node tests with coverage. The 0.4.x ru
 | 0.4.1 | 172 | 100.00% | 100.00% | 100.00% |
 | 0.4.2 | 175 | 100.00% | 100.00% | 100.00% |
 | 0.5.0 | 201 | 100.00% | 99.38% | 97.16% |
+| 0.5.1 | 223 | 100.00% | 100.00% | 100.00% |
 
-Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. In 0.5.0 this includes imports from `tools/openai/`. The set of measured files differs by version.
+Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. Since 0.5.0, this includes imports from `tools/openai/`. The set of measured files differs by version.
 
 Node does not attribute the bundled UI, observer, and startup code to their original files. The report also excludes the listening tool UI and separate build commands. These percentages apply only to the measured modules.
 

@@ -2,13 +2,13 @@
 
 Pronuntia adds a speaker beside scientific names on iNaturalist. Use it on a taxon page, an observation, or an Explore card. **The pronunciation is an estimate.**
 
-**0.5.0 is a local preview. Local speech is the default.** It uses an installed English voice and needs no account, key, or helper. An upgrade from 0.4 keeps your local voice and speed. Enable only one copy of Pronuntia at a time.
+**Pronuntia 0.5.1 uses Local by default.** It uses an installed English voice. You need no account, key, or helper. This preview has no automatic updates. Enable only one copy at a time.
 
 To try an online voice, open **Voice and speed → Speech engine**. Each remote engine needs your consent. See [setup](#choose-a-speech-engine), [privacy](PRIVACY.md), and the [test log](docs/TESTED.md).
 
 ## Get the files
 
-If you have the release files, go to the instructions for your browser.
+If you have the release files, follow the [installation or update instructions](docs/RELEASE.md#install-or-update-one-copy). An upgrade from 0.4 keeps your local voice and speed. If you used OpenAI in 0.5.0, pair the helper again after the update.
 
 To build from source, install Node.js 24 and npm. Keep a copy of the previous release outside `dist/`. Each build replaces that folder.
 
@@ -87,13 +87,15 @@ If a specific remote voice disappears, select another voice or Local. Pronuntia 
 
 The voice is AI-generated. **Each request can incur an API charge**, including a preview, repeat, practice word, or retry. Pairing alone makes no OpenAI request.
 
-1. Open a terminal in the project folder and run `npm run openai`. If you have only the release files, run `node pronuntia-openai.mjs` in the release folder instead.
-2. Enter your [OpenAI API key](https://platform.openai.com/api-keys) at the hidden terminal prompt. The helper also accepts `OPENAI_API_KEY` if you already set it. Keep the terminal open. Keep the key out of browser fields, chat, and project files.
+1. In a terminal, run `node pronuntia-openai.mjs` in the release folder. For a source build, run `npm run openai` in the project folder. The helper stops if you redirect its output.
+2. Enter your [OpenAI API key](https://platform.openai.com/api-keys) at the hidden prompt. If you set `OPENAI_API_KEY`, the helper uses that value. Keep the terminal open. Keep the key out of browser fields, chat, and project files.
 3. On iNaturalist, select **OpenAI · your API key** and then **OpenAI setup**.
 4. In the extension tab, enter only the 24-character **pairing code** from the terminal. Select **Pair and use OpenAI**. Wait for confirmation.
 5. Return to iNaturalist. Select an **OpenAI voice** such as Marin or Cedar. Select **Replay**.
 
-The helper uses [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini) and keeps the API key outside the browser. Press **Ctrl+C** in the terminal to stop the helper. Pair again after you restart the helper or browser, reload the extension, or switch away from OpenAI. If pairing fails, check the running helper and use its current code.
+The helper uses [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). Press **Ctrl+C** in the terminal to stop it.
+
+Pair again after a browser or helper restart, an extension reload, or a switch away from OpenAI. If setup fails, check the engine in your other tabs. To try again, use the code in the open terminal.
 
 **Local · on this device** turns off remote speech. **Reset** also clears saved voice choices and restores Normal speed. Firefox can retain the optional permission. You can revoke it separately in `about:addons`.
 
@@ -108,7 +110,7 @@ Changes apply to the next request. A build with recordings also offers **Speech 
 
 If your local voice disappears, the panel shows a warning. **Retry** uses Automatic if another local English voice is available. If two voices have the same name and language, use the identifier in the list to tell them apart.
 
-The extensions save each setting on the device. A click before settings load uses the local default. If a save fails, check your settings again after a reload. A failed remote opt-in cannot start remote playback.
+The extensions save each setting on this device. If you click before settings load, Local finishes that request. The next request uses your saved engine. If a save fails, check your settings after a reload. A failed remote opt-in cannot start remote playback.
 
 The userscript supports Local and remote browser voices. It keeps settings in memory. If you go Back to a cached page, the settings return. Reload the page to clear them. OpenAI requires the private extension page and background script.
 
@@ -158,7 +160,7 @@ npm run package
 - `npm run package` checks types, builds the files, runs `web-ext lint`, and verifies both archives. The release files and SHA-256 checksums are in `dist/release/`.
 - `npm run prepare:firefox` includes the package step. It also makes a [Firefox source archive](docs/FIREFOX-BUILD.md) and verifies that it reproduces the unsigned extension. The separate files in `dist/signing/` stay local.
 
-After a rebuild, reload the extension or replace the userscript. Then reload the iNaturalist page. The preview has no automatic updates.
+After a rebuild, reload the extension or replace the userscript. Then reload the iNaturalist page.
 
 ## Project documents
 

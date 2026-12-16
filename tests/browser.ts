@@ -196,28 +196,45 @@ test('Firefox executes generated userscript twice at narrow width without reques
   assert.deepEqual(errors, [])
 })
 
+// Supply deterministic voices on hosts without an installed English voice.
+async function installBrowserSpeech(page: Page) {
+  await page.evaluate(() => {
+    const voices = [
+      { name: 'Online', lang: 'en-US', localService: false, voiceURI: 'cloud' },
+      { name: 'Installed', lang: 'en-GB', localService: true, voiceURI: 'local' }
+    ]
+    const speech = Object.assign(new EventTarget(), {
+      getVoices: () => voices,
+      speak(item: SpeechSynthesisUtterance) {
+        const log = document.body.dataset
+        log.spoken = item.text
+        log.requests = (log.requests || '') + item.voice!.voiceURI + '/' + item.rate + ' '
+        if (log.failNext) {
+          delete log.failNext
+          item.onerror?.({ error: 'synthesis-failed' } as SpeechSynthesisErrorEvent)
+          return
+        }
+        item.onend?.(new Event('end') as SpeechSynthesisEvent)
+      },
+      cancel() {}
+    })
+    Object.defineProperties(window, {
+      speechSynthesis: { value: speech },
+      SpeechSynthesisUtterance: { value: class {
+        text: string
+        constructor(text: string) { this.text = text }
+      } }
+    })
+  })
+}
+
 test('a synthetic guide changes speech, word practice and source together', async t => {
   const files = await artifacts(compile([guides]))
   const browser = await chromium.launch({ channel: 'chromium' })
   t.after(() => browser.close())
   const { page, errors } = await fixture(await browser.newContext())
   await page.goto(poppy)
-  // Record the request even on CI hosts without an installed voice.
-  await page.evaluate(() => {
-    const speech = Object.assign(new EventTarget(), {
-      getVoices: () => [{ localService: true, lang: 'en-US', voiceURI: 'fixture' }],
-      speak(item: SpeechSynthesisUtterance) { document.body.dataset.spoken = item.text },
-      cancel() {}
-    })
-    class Utterance {
-      text: string
-      constructor(text: string) { this.text = text }
-    }
-    Object.defineProperties(window, {
-      speechSynthesis: { value: speech },
-      SpeechSynthesisUtterance: { value: Utterance }
-    })
-  })
+  await installBrowserSpeech(page)
   await page.addScriptTag({ content: files.get(userscriptFile)!.toString() })
   await page.getByRole('button', { name: 'Pronounce ' + draft.name }).click()
   const panel = page.getByRole('region', { name: 'Pronunciation' })
@@ -249,31 +266,13 @@ test('browser voices require an explicit opt-in and Reset goes back to local spe
   t.after(() => browser.close())
   const { page, errors } = await fixture(await browser.newContext())
   await page.goto(poppy)
-  await page.evaluate(() => {
-    const voices = [
-      { name: 'Online', lang: 'en-US', localService: false, voiceURI: 'cloud' },
-      { name: 'Installed', lang: 'en-GB', localService: true, voiceURI: 'local' }
-    ]
-    const speech = Object.assign(new EventTarget(), {
-      getVoices: () => voices,
-      speak(item: SpeechSynthesisUtterance) {
-        const log = document.body.dataset
-        log.spoken = (log.spoken || '') + item.voice!.voiceURI + '/' + item.rate + ' '
-        item.onend?.(new Event('end') as SpeechSynthesisEvent)
-      },
-      cancel() {}
-    })
-    Object.defineProperties(window, {
-      speechSynthesis: { value: speech },
-      SpeechSynthesisUtterance: { value: class {} }
-    })
-  })
+  await installBrowserSpeech(page)
   await page.addScriptTag({ path: userscript })
   await page.getByRole('button', { name: 'Pronounce ' + draft.name }).click()
   const panel = page.getByRole('region', { name: 'Pronunciation' })
   await panel.getByText('Voice and speed', { exact: true }).click()
   const engine = panel.getByRole('combobox', { name: 'Speech engine' })
-  const spoken = () => page.locator('body').getAttribute('data-spoken')
+  const requests = () => page.locator('body').getAttribute('data-requests')
   assert.equal(await engine.inputValue(), 'local')
   await engine.press('r')
   await engine.press('Tab')
@@ -283,13 +282,21 @@ test('browser voices require an explicit opt-in and Reset goes back to local spe
   await engine.press('r')
   await engine.press('Tab')
   await panel.getByRole('button', { name: 'Allow remote voices' }).click()
-  assert.equal(await spoken(), 'local/0.9 ')
+  assert.equal(await requests(), 'local/0.9 ')
   await panel.getByRole('button', { name: 'Preview voice' }).click()
+  await page.evaluate(() => { document.body.dataset.failNext = 'yes' })
   await panel.getByRole('button', { name: 'Slower' }).click()
+  const retry = panel.getByRole('button', { name: 'Retry' })
+  await retry.waitFor()
+  // Page script must not replace the failed request or its speed.
+  await panel.getByRole('button', { name: 'californica', exact: true }).evaluate(button => (button as HTMLElement).click())
+  await retry.click()
+  assert.equal(await page.locator('body').getAttribute('data-spoken'), draft.name)
+  assert.equal(await requests(), 'local/0.9 cloud/0.9 cloud/0.62 cloud/0.62 ')
   await panel.getByRole('button', { name: 'Reset' }).click()
   assert.equal(await engine.inputValue(), 'local')
   await panel.getByRole('button', { name: 'Replay' }).click()
-  assert.equal(await spoken(), 'local/0.9 cloud/0.9 cloud/0.62 local/0.9 ')
+  assert.equal(await requests(), 'local/0.9 cloud/0.9 cloud/0.62 cloud/0.62 local/0.9 ')
   assert.deepEqual(errors, [])
 })
 

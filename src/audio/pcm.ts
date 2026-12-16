@@ -1,6 +1,6 @@
 import { maxBytes, sampleRate, type Reply } from './openai.ts'
 import type { SpeechChannel } from '../extension/api.ts'
-import type { Callbacks, Port } from './controller.ts'
+import type { Callbacks, SpeechPort } from './controller.ts'
 
 // Decode 24 kHz mono signed little-endian PCM. Fade the last audible samples,
 // even if the provider has appended silence.
@@ -23,15 +23,16 @@ export function decodeSpeech(pcm: string) {
   return samples
 }
 
-export function openAIPort(connect: () => SpeechChannel, voice: () => string): Port {
+export function openAIPort(connect: () => SpeechChannel, voice: () => string): SpeechPort {
   let cancel: (() => void) | undefined
   return {
+    availability: () => 'ready',
+    startTimeout: 25000,
     start(text, rate, events) {
       const context = new AudioContext()
       let channel: SpeechChannel | undefined
       let source: AudioBufferSourceNode | undefined
       function cleanup() {
-        if (cancel !== cleanup) return
         cancel = undefined
         if (source) {
           source.onended = null
@@ -66,7 +67,11 @@ export function openAIPort(connect: () => SpeechChannel, voice: () => string): P
             source = context.createBufferSource()
             source.buffer = buffer
             source.connect(context.destination)
-            source.onended = () => { cleanup(); events.ended() }
+            source.onended = () => {
+              if (cancel !== cleanup) return
+              cleanup()
+              events.ended()
+            }
             source.start()
             channel?.disconnect()
             channel = undefined

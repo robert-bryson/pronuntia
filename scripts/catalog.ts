@@ -5,7 +5,7 @@ import formats from 'ajv-formats'
 import schema from '../contracts/entry.schema.json' with { type: 'json' }
 import { normalize, practiceTokens, rankFits, validName } from '../src/core/name.ts'
 import { safeReference } from '../src/core/reference.ts'
-import { indexRecords, taxonKey, type Reading, type TaxonRecord } from '../src/core/resolve.ts'
+import { indexRecords, speechText, taxonKey, validSpeechText, type Reading, type TaxonRecord } from '../src/core/resolve.ts'
 import { verify, type AuthoredClip } from './media.ts'
 
 type Authored = Omit<TaxonRecord, 'variants'> & {
@@ -39,6 +39,9 @@ export function compile(entries: unknown[], read?: (file: string) => Buffer) {
     for (const v of entry.variants) {
       if (ids.has(v.id)) throw new Error('Duplicate reading ' + v.id)
       ids.add(v.id)
+      for (const text of [v.speakAs, ...(v.words ?? []).map(word => word.speakAs)]) {
+        if (text && !validSpeechText(speechText(text))) throw new Error('Invalid normalized speech text for ' + v.id)
+      }
       const seen = new Set<string>()
       for (const { word } of v.words ?? []) {
         if (!tokens.has(word) || seen.has(word)) throw new Error('Invalid practice word for ' + v.id)

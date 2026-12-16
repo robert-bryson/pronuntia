@@ -57,7 +57,10 @@ export function synthesize(key: string, request: Request, signal: AbortSignal,
             }
           }))
         } else if (event.type === 'response.output_audio.delta' && sent) {
+          if (typeof event.delta !== 'string' || !event.delta) return fail()
           const chunk = Buffer.from(event.delta, 'base64')
+          // Node's decoder silently discards invalid characters and trailing data.
+          if (chunk.toString('base64') !== event.delta) return fail()
           bytes += chunk.length
           if (bytes > maxBytes) return fail()
           parts.push(chunk)

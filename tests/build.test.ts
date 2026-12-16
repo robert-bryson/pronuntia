@@ -198,6 +198,22 @@ for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.
 }
 
 for (const engine of ['openai', 'remote']) {
+  test('late ' + engine + ' settings leave an initial local reading alone', async t => {
+    const w = poppy(t)
+    const speech = localVoices(w)
+    const local = { async get() { return { 'pronuntia.v1.engine': engine } } }
+    Object.assign(w, { browser: { storage: { local } } })
+    w.eval(read('firefox/content.js'))
+    w.document.querySelector('button')!.click()
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(speech.cancelled, 0)
+    assert.equal(speech.plays.length, 1)
+    const panel = w.document.querySelector('[role=region]')!.shadowRoot!
+    assert.equal(panel.querySelector<HTMLSelectElement>('[aria-label="Speech engine"]')!.value, engine)
+    speech.plays[0]!.onend?.(new w.Event('end') as SpeechSynthesisEvent)
+    assert.match(panel.querySelector('[role=status]')!.textContent, /Finished/)
+  })
+
   test('page clicks cannot use the saved ' + engine + ' engine', async t => {
     const w = poppy(t)
     const { plays, voices } = localVoices(w)
@@ -210,7 +226,7 @@ for (const engine of ['openai', 'remote']) {
     await new Promise<void>(resolve => setImmediate(resolve))
     w.document.querySelector('button')!.click()
     const panel = w.document.querySelector('[role=region]')!.shadowRoot!
-    assert.equal(panel.querySelector<HTMLSelectElement>('[aria-label="Speech engine"]')!.value, engine)
+    assert.equal(w.document.querySelector<HTMLElement>('[role=region]')!.hidden, true)
     for (const button of panel.querySelectorAll('button')) {
       if (['Replay', 'Slower', 'californica', 'Preview voice'].includes(button.textContent)) button.click()
     }

@@ -348,10 +348,11 @@ test('the audio adapter releases stopped clips and distinguishes blocked play fr
 })
 
 function remoteSpeech(authorize?: () => Promise<boolean>) {
+  const local = { name: 'Local', lang: 'en-US', localService: true, voiceURI: 'shared' }
+  const chosen = { name: 'Remote', lang: 'en-GB', localService: false, voiceURI: 'shared' }
+  const other = { name: 'Other', lang: 'en-US', localService: false, voiceURI: 'other' }
   const voices = [
-    { name: 'Local', lang: 'en-US', localService: true, voiceURI: 'shared' },
-    { name: 'Remote', lang: 'en-GB', localService: false, voiceURI: 'shared' },
-    { name: 'Other', lang: 'en-US', localService: false, voiceURI: 'other' },
+    local, chosen, other,
     { name: 'Foreign', lang: 'de', localService: false, voiceURI: 'foreign' },
     { name: 'Unspecified', lang: 'en', voiceURI: 'unknown' }
   ]
@@ -368,17 +369,18 @@ function remoteSpeech(authorize?: () => Promise<boolean>) {
     constructor(text: string) { this.text = text }
   } } as unknown as Window & typeof globalThis, () => controller.voicesChanged(), () => choice, authorize)
   const controller = new Controller(speech, null, status => states.push(status))
-  return { speech, controller, choice, api, voices, plays, states }
+  const removeChosen = () => voices.splice(voices.indexOf(chosen), 1)
+  return { speech, controller, choice, api, voices, plays, states, local, chosen, other, removeChosen }
 }
 
 test('browser engines separate shared IDs, filter unknown flags, and recheck permission for each remote play', async () => {
   let authorized = true
   const f = remoteSpeech(async () => authorized)
-  assert.deepEqual(f.speech.voices().choices, [f.voices[1], f.voices[2]])
-  assert.equal(f.speech.voices().automatic, f.voices[2])
+  assert.deepEqual(f.speech.voices().choices, [f.chosen, f.other])
+  assert.equal(f.speech.voices().automatic, f.other)
   f.controller.play({ text: 'Semele decisa' }, true)
   await Promise.resolve()
-  assert.equal(f.plays[0]?.voice, f.voices[1])
+  assert.equal(f.plays[0]?.voice, f.chosen)
   assert.equal(f.plays[0]?.text, 'Semele decisa')
   assert.equal(f.plays[0]?.rate, 0.62)
   authorized = false
@@ -388,18 +390,18 @@ test('browser engines separate shared IDs, filter unknown flags, and recheck per
   assert.equal(f.plays.length, 1)
   f.choice.engine = 'local'
   f.controller.play({ text: 'Semele' })
-  assert.equal(f.plays.at(-1)?.voice, f.voices[0])
+  assert.equal(f.plays.at(-1)?.voice, f.local)
   f.controller.stop()
 })
 
 test('lost remote voice never switches provider and a newly available voice requires manual Retry', async () => {
   const f = remoteSpeech(async () => true)
-  const original = f.voices.splice(1, 1)[0]!
+  f.removeChosen()
   f.controller.play({ text: 'Rosa' })
   assert.match(f.states.at(-1)!.message, /Remote voice unavailable/)
   assert.equal(f.speech.voices().selected, undefined)
   f.api.dispatchEvent(new Event('voiceschanged'))
-  f.voices.push(original)
+  f.voices.push(f.chosen)
   f.api.dispatchEvent(new Event('voiceschanged'))
   assert.equal(f.states.at(-1)!.message, 'Voice ready.')
   await Promise.resolve()
@@ -419,7 +421,7 @@ test('missing permission callback, rejected check, changed voice and cancellatio
     if (change === 'stop' || change === 'stale rejection') f.controller.stop()
     if (change === 'local') f.choice.engine = 'local'
     if (change === 'voice') f.choice.id = 'other'
-    if (change === 'remove') f.voices.splice(1, 1)
+    if (change === 'remove') f.removeChosen()
     if (change === 'dispose') f.speech.dispose()
     await new Promise<void>(resolve => setImmediate(resolve))
     assert.equal(f.plays.length, 0, change)
@@ -428,7 +430,7 @@ test('missing permission callback, rejected check, changed voice and cancellatio
   const f = remoteSpeech(async () => true)
   f.choice.engine = 'local'
   f.speech.availability()
-  f.voices[0]!.localService = false
+  f.local.localService = false
   f.speech.start('Salvia', 0.9, { started() {}, ended() {}, failed() {} })
   assert.equal(f.plays.length, 0)
 })

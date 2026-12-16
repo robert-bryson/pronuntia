@@ -1,4 +1,4 @@
-import type { StorageArea } from '../platform/preferences.ts'
+import { consentStore, type ConsentStorage } from '../platform/consent.ts'
 
 type DataPermissions = { data_collection?: string[] }
 type Sender = { id?: string; url?: string; frameId?: number }
@@ -22,10 +22,7 @@ export type ExtensionAPI = {
     request(permission: DataPermissions): Promise<boolean>
     onRemoved: { addListener(listener: (changes: DataPermissions) => void): void }
   }
-  storage: {
-    local: StorageArea
-    session: StorageArea & { remove(key: string): Promise<void> }
-  }
+  storage: ConsentStorage
 }
 
 declare const __FIREFOX__: boolean
@@ -33,7 +30,7 @@ declare const browser: ExtensionAPI
 declare const chrome: ExtensionAPI
 export const firefox = __FIREFOX__
 export const api = firefox ? browser : chrome
-export const pairingKey = 'pronuntia.pairing'
+export const consent = consentStore(api.storage)
 export async function permission() {
   return !firefox || (await api.permissions.getAll()).data_collection?.includes('websiteContent') === true
 }

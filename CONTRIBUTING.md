@@ -27,6 +27,8 @@ Use the [entry schema](contracts/entry.schema.json) for required fields.
 | `speakAs` | Optional plain text for the synthesizer. If absent, it reads the scientific name. |
 | `words` | Optional entries with `word`, `hint`, and `speakAs`. Use the exact spelling of each practice word once. Omit ×. |
 
+Keep each `speakAs` value within 300 UTF-16 code units after normalization. This limit applies to the full name and each practice word. The [compiler](scripts/catalog.ts) replaces × with “cross” and normalizes spaces before it checks the length.
+
 The compiler checks URL syntax offline. Use a domain name with at least two parts. Do not use an IP address, local host, embedded credentials, control characters, or backslashes. The check cannot confirm the destination or detect a redirect to a private address.
 
 ## Compare two pronunciations
@@ -93,7 +95,9 @@ Include the browser, operating system, voice, network status, and minimum steps 
 
 Start with saved 0.4.0 settings. Change one setting before loading finishes. Confirm that the other values survive a reload. Open two tabs. Change the speed in one tab and the voice in the other. Reload to check both values. Select **Reset** and reload again.
 
-Versions from 0.4.1 read the 0.4.0 object for settings that have no separate key. The old object never grants remote consent. Each edit writes only the changed fields. In 0.5, Reset restores Local, all three voice choices, playback mode, and speed. It also clears the pairing. If you return to 0.4.0, check your settings. That version cannot read the separate keys.
+Versions from 0.4.1 read the 0.4.0 object for settings that have no separate key. The old object never grants remote consent. If you return to 0.4.0, check your settings. That version cannot read the separate keys.
+
+Write only the fields that changed. Each explicit engine choice and Reset also gets a fresh identifier. Keep stored choices and session codes in [the platform layer](src/platform/consent.ts). Reset restores Local, all three voice choices, playback mode, and speed. It clears the pairing.
 
 ### Test remote speech without a paid request
 
@@ -102,8 +106,10 @@ Run `node --test tests/audio.test.ts tests/preferences.test.ts tests/extension.t
 - Test a clean install and an upgrade. Local must work without the helper. A missing local voice must never enable a remote engine.
 - Check a browser with no remote voices. Check consent, cancellation, and voice loss with simulated remote voices. Verify that page-generated events cannot grant consent or start a remote request.
 - In Firefox, check the optional Website content grant. Deny it, then revoke a previously granted permission. Confirm that playback stops and the selected engine returns to Local after revocation.
+- Pause the helper before it returns its proof. Select **Reset** in another tab. Resume the helper. Check that setup cannot restore OpenAI and that a pending request sends no text.
+- Fail a save after the session write. Check that the code cannot start speech. Change only the remote browser voice in another tab. Check that an unavailable voice does not use a different provider.
 - Keep test keys and pairing codes synthetic. Avoid real provider calls in CI. Check the helper's origin, challenge, cancellation, and response limits. Do not record keys, codes, or speech text in logs.
-- Keep the standalone helper outside both extensions, the userscript, and Firefox signing files. Check that `node pronuntia-openai.mjs` starts in a clean folder without project dependencies.
+- Keep the standalone helper outside both extensions, the userscript, and Firefox signing files. Run `node pronuntia-openai.mjs` in a terminal in a clean folder. Check that it starts without project dependencies. Redirected output must stop the helper before it shows a code.
 
 ## Prepare a release
 

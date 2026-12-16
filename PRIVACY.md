@@ -29,13 +29,17 @@ Selecting an engine or pairing the helper sends no speech request. Once you opt 
 
 The Firefox extension declares no required data collection and lists `websiteContent` as [optional](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/). Firefox calls it **Website content**. The extension checks the grant before each remote request. The Chromium extension and userscript show their own notice before enabling remote browser voices.
 
-Select **Local** or **Reset** under **Voice and speed** to turn off remote speech. Switching engines or closing the panel stops current playback. Cancellation cannot recall text already sent or guarantee a refund. Cancelling active Web Speech can also clear another script's speech in the same browser queue.
+Select **Local** or **Reset** under **Voice and speed** to turn off remote speech. The extensions apply the change across tabs. A pending setup must still match your last engine choice. The extension checks the pairing and permission again before it sends text to the helper.
+
+Switching engines or closing the panel stops current playback. Cancellation cannot recall text already sent or guarantee a refund. Cancelling active Web Speech can also clear another script's speech in the same browser queue.
 
 Firefox can keep its optional grant when you select Local. To revoke the grant, open `about:addons`, select Pronuntia, and check its permissions. Revocation also switches the extension to Local. If saving fails, check the engine again in other tabs and after reloading.
 
 ## OpenAI key and pairing
 
-Enter the API key only in the helper's hidden terminal prompt, or use an existing `OPENAI_API_KEY` environment variable. Follow [OpenAI's key safety guidance](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety). The helper uses the key in memory. It writes no key, text, or audio files. It connects only to OpenAI for speech. Stop it with **Ctrl+C**. Keep the temporary pairing code private.
+Enter the API key only at the helper's hidden terminal prompt, or use an existing `OPENAI_API_KEY` environment variable. Follow [OpenAI's key safety guidance](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety). The helper uses the key in memory. It writes no key, text, or audio files. It connects only to OpenAI for speech.
+
+Keep the temporary pairing code private. The helper requires an interactive terminal to display the code. It stops if you redirect the output. Do not share a terminal recording. Press **Ctrl+C** to stop the helper.
 
 The helper listens on `127.0.0.1:39761` on your computer. The extension connects over a local WebSocket. The helper checks the origin and accepts only extension connections. Each side proves it has the pairing code before the extension sends speech text. The extension never receives the API key.
 
@@ -43,7 +47,9 @@ Enter the temporary code only on the extension's setup page. The extension keeps
 
 ## Settings and trials
 
-The extensions use [local extension storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/local) for the settings format, engine, voice choices, playback mode, and speed. They do not sync settings or save taxon names, page URLs, audio, or playback history. **Reset** restores the defaults.
+The extensions use [local extension storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/local) for the settings format, engine, voice choices, playback mode, and speed. Each engine selection or Reset also saves a new random identifier. Only a session code with that identifier can activate OpenAI. The identifier alone cannot authorize speech.
+
+The extensions do not sync settings between devices or save taxon names, page URLs, audio, or playback history. **Reset** restores the defaults.
 
 The userscript supports only browser voices. Its settings and consent last for the current page. Back can restore a cached page and its choices. Reload to clear them.
 
