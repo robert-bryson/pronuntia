@@ -1,6 +1,6 @@
-import { sampleRate, type Reply, type Request } from '../src/audio/openai.ts'
+import { sampleRate, type Reply, type Request } from '../src/audio/cloud.ts'
 import { decodeSpeech } from '../src/audio/pcm.ts'
-import { model } from '../tools/openai/realtime.ts'
+import { model } from '../tools/speech/realtime.ts'
 import { sampleNames } from '../src/core/samples.ts'
 
 type Report = {

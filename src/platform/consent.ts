@@ -1,4 +1,5 @@
 import { choiceKey, engineChoice, engineKey, reuseKey, type Engine, type StorageArea } from './preferences.ts'
+import { isProvider, type Provider } from '../audio/cloud.ts'
 
 export type ConsentStorage = {
   local: StorageArea
@@ -6,7 +7,7 @@ export type ConsentStorage = {
 }
 
 const pairingKey = 'pronuntia.pairing'
-type Pairing = { id: string; code: string }
+type Pairing = { id: string; code: string; provider: Provider }
 type Choice = { engine: unknown; id: unknown; reuse: boolean }
 
 // The selection ID is public. Only privileged extension contexts can read
@@ -19,12 +20,14 @@ export function consentStore({ local, session }: ConsentStorage) {
 
   async function pairing() {
     const raw = (await session.get([pairingKey]))[pairingKey] as Partial<Pairing> | undefined
-    if (typeof raw?.id === 'string' && typeof raw.code === 'string') return { id: raw.id, code: raw.code }
+    if (typeof raw?.id === 'string' && typeof raw.code === 'string' && isProvider(raw.provider)) {
+      return { id: raw.id, code: raw.code, provider: raw.provider }
+    }
   }
 
   async function activePairing() {
     const [choice, token] = await Promise.all([selection(), pairing()])
-    if (choice.engine === 'openai' && token && token.id === choice.id) return { ...token, reuse: choice.reuse }
+    if (token && token.provider === choice.engine && token.id === choice.id) return { ...token, reuse: choice.reuse }
   }
 
   async function forget() {
@@ -43,23 +46,23 @@ export function consentStore({ local, session }: ConsentStorage) {
       return choice.engine === previous.engine && choice.id === previous.id
     }
     if (!await current()) return false
-    if (engine === 'openai') {
+    if (isProvider(engine)) {
       if (!code) return false
-      await session.set({ [pairingKey]: { id, code } })
+      await session.set({ [pairingKey]: { id, code, provider: engine } })
     }
     let saved = false
     try {
       // Reset can run in another tab while the session write is in progress.
-      if (engine === 'openai' && !await current()) return false
+      if (isProvider(engine) && !await current()) return false
       await local.set(engineChoice(engine, id))
       saved = true
       return true
     } finally {
-      if (!saved && engine === 'openai' && (await pairing())?.id === id) await forget()
+      if (!saved && isProvider(engine) && (await pairing())?.id === id) await forget()
     }
   }
 
-  function onLeaveOpenAI(stop: () => void, clearCache?: () => void) {
+  function onPairingChange(stop: () => void, clearCache?: () => void) {
     local.onChanged?.addListener(changes => {
       for (const key of [reuseKey, choiceKey, engineKey]) {
         const edit = changes[key] as { newValue?: unknown; oldValue?: unknown } | undefined
@@ -69,11 +72,14 @@ export function consentStore({ local, session }: ConsentStorage) {
         }
       }
       const change = changes[engineKey] as { newValue?: unknown; oldValue?: unknown } | undefined
-      if (change && change.newValue !== 'openai' && change.newValue !== change.oldValue) {
+      const choice = changes[choiceKey] as { newValue?: unknown; oldValue?: unknown } | undefined
+      if (change && change.newValue !== change.oldValue) {
+        if (isProvider(change.oldValue) || !isProvider(change.newValue)) stop()
+        if (!isProvider(change.newValue)) void forget().catch(() => {})
+      } else if (choice && choice.oldValue !== choice.newValue) {
         stop()
-        void forget().catch(() => {})
       }
     })
   }
-  return { selection, activePairing, useLocal, commit, onLeaveOpenAI }
+  return { selection, activePairing, useLocal, commit, onPairingChange }
 }

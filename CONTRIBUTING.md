@@ -64,6 +64,12 @@ Seven names have suggested links. For the heron, fungus, and hybrid, supply a pr
 
 The player selects `en-US` guides. The available local English voice can have a different locale. The compiler excludes drafts, editorial notes, and review details from the build.
 
+### Add phonetic guidance
+
+A reviewed variant or word can include an optional `ipa` string. Use plain International Phonetic Alphabet symbols without slash delimiters, SSML, or other markup. Supply the whole pronunciation for that variant or word. Check the source, stress and supported sounds before approval. The [validator](src/core/resolve.ts) checks characters and length. It cannot verify a reading by ear.
+
+Google uses [custom pronunciations](https://docs.cloud.google.com/text-to-speech/docs/chirp3-hd). Azure uses the [phoneme element](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-synthesis-markup-pronunciation). With IPA, these engines receive the original speech text and its transcription. Without IPA they use the same reading as other engines. Keep `speakAs` for engines that rely on text. Leave unreviewed readings in the listening tool.
+
 ## Add an optional recording
 
 The pilot accepts original or licensed recordings under CC0 1.0 or CC BY 4.0. Document the permission first.
@@ -103,16 +109,22 @@ Test 0.50×, 0.62×, 0.90×, and 1.50× with **Compare voices**. Change the rate
 
 ### Test remote speech without a paid request
 
-Run `node --test tests/audio.test.ts tests/preferences.test.ts tests/extension.test.ts tests/openai.test.ts tests/build.test.ts`. The tests use synthetic voices, a loopback server, and simulated Realtime messages. They need no OpenAI account. Run `npm run test:browser` for the browser consent and Reset check.
+Run `node --test tests/audio.test.ts tests/preferences.test.ts tests/extension.test.ts tests/openai.test.ts tests/cloud.test.ts tests/build.test.ts`. The tests use synthetic voices, a loopback server, and simulated responses from Google, Azure and OpenAI. They need no provider accounts. Run `npm run test:browser` for the browser consent and Reset check.
 
 - Test a clean install and an upgrade. Local must work without the helper. A missing local voice must never enable a remote engine.
 - Check a browser with no remote voices. Check consent, cancellation, and voice loss with simulated remote voices. Verify that page-generated events cannot grant consent or start a remote request.
 - In Firefox, check the optional Website content grant. Deny it, then revoke a previously granted permission. Confirm that playback stops and the selected engine returns to Local after revocation.
-- Pause the helper before it returns its proof. Select **Reset** in another tab. Resume the helper. Check that setup cannot restore OpenAI and that a pending request sends no text.
+- Pause the helper before it returns its proof. Select **Reset** in another tab. Resume the helper. Check that setup cannot restore a cloud engine and that a pending request sends no text.
 - Fail a save after the session write. Check that the code cannot start speech. Change only the remote browser voice in another tab. Check that an unavailable voice does not use a different provider.
 - Keep test keys and pairing codes synthetic. Avoid real provider calls in CI. Check the helper's origin, challenge, cancellation, and response limits. Do not record keys, codes, or speech text in logs.
-- Keep the standalone helper outside both extensions, the userscript, and Firefox signing files. Run `node pronuntia-openai.mjs` in a terminal in a clean folder. Check that it starts without project dependencies. Redirected output must stop the helper before it shows a code.
+- Keep the standalone helper outside both extensions, the userscript, and Firefox signing files. Run `node pronuntia-speech.mjs google azure` in a terminal in a clean folder. Check that it starts without project dependencies. Redirected output must stop the helper before it shows a code.
 - Test audio reuse with simulated clips. Vary text, voice, rate, pairing, permission, and private browsing status. Disable reuse during a pending check. The old request must never refill the cache. Test the 12-clip, 4 MiB, and 10-minute limits.
+
+### Check a provider connection
+
+First test **Check helper** in the extension. It checks pairing without using the network outside your computer. **Check provider** then tests your saved voice with the service.
+
+For an independent check from the source folder, run `npm run check:connection -- google`, `npm run check:connection -- azure`, or `npm run check:connection -- openai`. Use an interactive terminal. Enter the [credentials for that service](README.md#choose-a-speech-engine). This check uses the default voice for that provider. It writes a report under `local/connection-check-*/report.json`. A `ready` result verifies a voice listing or a session. Speech generation and billing remain untested. Run these checks only when you want to contact the service.
 
 ### Check an OpenAI session
 

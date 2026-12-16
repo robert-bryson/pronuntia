@@ -1,4 +1,5 @@
 import { speechRate, type Speed } from '../audio/rate.ts'
+import { cloudVoiceLabel, isProvider, providers } from '../audio/cloud.ts'
 import type { State } from '../audio/controller.ts'
 import { voiceLabel } from '../audio/speech.ts'
 import { sampleNames, sampleText } from '../core/samples.ts'
@@ -49,17 +50,18 @@ export function createComparison(settings: Settings, play: (item: Playback, even
     start.disabled = pending
     const { engine } = settings.store.value
     note.textContent = pending ? 'Finish or cancel setup before you play a sample.' :
-      'Use the same name with different voices. ' + (engine === 'openai'
-        ? 'OpenAI generates AI speech. Each new request can cost money.'
+      'Use the same name with different voices. ' + (isProvider(engine)
+        ? providers[engine].name + ' generates AI speech. Each new request can cost money.'
         : engine === 'remote' ? 'Your browser sends the sample to its voice provider.' : 'Playback stays local.')
   }
 
   function begin(item: Playback, speed: Speed) {
     trial = undefined
     if (!samples.includes(item)) return
-    const { engine, openAIVoice } = settings.store.value
+    const current = settings.store.value
+    const { engine } = current
     const voice = settings.voices().selected
-    const name = engine === 'openai' ? openAIVoice : voice ? voiceLabel(voice) : 'Automatic'
+    const name = isProvider(engine) ? cloudVoiceLabel(current[providers[engine].field]) : voice ? voiceLabel(voice) : 'Automatic'
     const label = engineNames[engine] + ' · ' + name + ' · ' + speechRate(speed).toFixed(2) + '×'
     trial = { sample: item, label }
   }

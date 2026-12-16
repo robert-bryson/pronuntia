@@ -99,7 +99,7 @@ for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.
     const panel = w.document.querySelector('[role=region]')!.shadowRoot!
     const engine = panel.querySelector<HTMLSelectElement>('[aria-label="Speech engine"]')!
     const values = [...engine.options].map(o => o.value)
-    assert.deepEqual(values, key.endsWith('user.js') ? ['local', 'remote'] : ['local', 'remote', 'openai'])
+    assert.deepEqual(values, key.endsWith('user.js') ? ['local', 'remote'] : ['local', 'remote', 'openai', 'google', 'azure'])
     for (const target of values.slice(1)) {
       engine.value = target
       engine.dispatchEvent(new w.Event('change'))
@@ -191,13 +191,14 @@ for (const key of ['chromium/content.js', 'firefox/content.js', 'pronuntia.user.
     speed.dispatchEvent(new w.Event('change'))
     await Promise.resolve()
     const keys = ['pronuntiaPreferences', 'pronuntia.v1.voice', 'pronuntia.v1.playback', 'pronuntia.v1.speed',
-      'pronuntia.v1.engine', 'pronuntia.v1.remoteVoice', 'pronuntia.v1.openAIVoice', 'pronuntia.v1.reuseAudio']
+      'pronuntia.v1.engine', 'pronuntia.v1.remoteVoice', 'pronuntia.v1.openAIVoice', 'pronuntia.v1.googleVoice',
+      'pronuntia.v1.azureVoice', 'pronuntia.v1.reuseAudio']
     assert.deepEqual(calls, extension ? keys : [], 'page events must never write extension settings')
     assert.equal(speed.value, extension ? 'slow' : 'normal')
   })
 }
 
-for (const engine of ['openai', 'remote']) {
+for (const engine of ['openai', 'google', 'azure', 'remote']) {
   test('late ' + engine + ' settings leave an initial local reading alone', async t => {
     const w = poppy(t)
     const speech = localVoices(w)
@@ -210,6 +211,15 @@ for (const engine of ['openai', 'remote']) {
     assert.equal(speech.plays.length, 1)
     const panel = w.document.querySelector('[role=region]')!.shadowRoot!
     assert.equal(panel.querySelector<HTMLSelectElement>('[aria-label="Speech engine"]')!.value, engine)
+    if (engine === 'google' || engine === 'azure') {
+      const provider = engine === 'google' ? 'Google Cloud TTS' : 'Microsoft Azure Speech'
+      const list = panel.querySelector<HTMLSelectElement>('[aria-label="' + provider + ' voice"]')!
+      assert.equal(list.value, engine === 'google' ? 'en-US-Chirp3-HD-Kore' : 'en-US-JennyNeural')
+      assert.ok(list.options.length >= 2)
+      assert.match(panel.querySelector('.voice-notice')!.textContent, new RegExp(provider))
+      assert.ok(panel.querySelector<HTMLElement>('.reuse')!.hidden)
+      assert.match(panel.querySelector('.comparisons p')!.textContent, /charge|cost/)
+    }
     speech.plays[0]!.onend?.(new w.Event('end') as SpeechSynthesisEvent)
     assert.match(panel.querySelector('[role=status]')!.textContent, /Finished/)
   })
@@ -228,7 +238,7 @@ for (const engine of ['openai', 'remote']) {
     const panel = w.document.querySelector('[role=region]')!.shadowRoot!
     assert.equal(w.document.querySelector<HTMLElement>('[role=region]')!.hidden, true)
     for (const button of panel.querySelectorAll('button')) {
-      if (['Replay', 'Slower', 'californica', 'Preview voice'].includes(button.textContent)) button.click()
+      if (['Replay', 'Slower', 'californica', 'Preview voice', 'Play sample'].includes(button.textContent)) button.click()
     }
     await new Promise<void>(resolve => setImmediate(resolve))
     assert.equal(requests, 0)

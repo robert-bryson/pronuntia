@@ -1,5 +1,20 @@
 # Pronuntia test log
 
+## 0.7.0 local preview
+
+December 16, 2026. Tests used macOS on Apple silicon, Node.js 24.22.3, and npm 11.21.3. All provider tests used synthetic credentials and simulated responses. No test contacted a speech service.
+
+| Check | Result |
+| --- | --- |
+| In-app browser | A local California poppy fixture ran the generated Firefox content and setup scripts with simulated browser APIs. Local was selected first. The Google setup selected Kore. **Slower** used Puck at 0.62×. The Azure check required a new pairing. Jenny played the name at 0.90× and Aria played the preview. Reset restored Local and Normal. Replay made no cloud request. The cloud clips were test tones. |
+| Packaged helper | The standalone helper ran in an empty folder with a temporary loopback port and simulated HTTPS responses. It hid both test credentials. Both pairings, voice checks and speech requests passed. It rejected an unconfigured provider. Both terminal checks saved a successful report without a credential. |
+| Provider requests | Tests checked Google project and token headers, Azure region and key isolation, voice selection, speed, plain text, speech markup and reviewed IPA. They covered malformed WAV files, unexpected audio formats, oversized streams, service errors and cancellation. |
+| Privacy | Tests checked that pairing alone sends no speech. A mismatched voice, provider, pairing or Firefox grant blocked delivery. Replacing a pairing stopped pending work. Only OpenAI had optional audio reuse. |
+| Build | Catalog validation, TypeScript, the listening build and all 261 Node tests passed. Firefox lint reported zero errors, notices or warnings. Both npm audits reported zero vulnerabilities. |
+| Playwright 1.65.2 | Blocked. Chromium and Firefox exited with `SIGABRT` at launch in the macOS sandbox. None of the five cases reached its assertions. |
+
+No 0.7.0 extension was installed in a browser profile. The [installed browser checks](#checks-before-a-public-release), real account access, pronunciation quality, charges and service latency remain open.
+
 ## 0.6.0 local preview
 
 December 16, 2026. Tests used macOS on Apple silicon, Node.js 24.22.3, and npm 11.21.3. The in-app browser ran local fixtures with the generated userscript and Firefox content script.
@@ -152,8 +167,9 @@ Run `npm run test:coverage` to repeat the Node tests with coverage. The 0.4.x ru
 | 0.5.0 | 201 | 100.00% | 99.38% | 97.16% |
 | 0.5.1 | 223 | 100.00% | 100.00% | 100.00% |
 | 0.6.0 | 238 | 100.00% | 100.00% | 100.00% |
+| 0.7.0 | 261 | 100.00% | 100.00% | 100.00% |
 
-Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. Since 0.5.0, this includes imports from `tools/openai/`. The set of measured files differs by version.
+Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. Since 0.5.0, the report also includes imported helper modules. These moved from `tools/openai/` to `tools/speech/` in 0.7.0. The set of measured files differs by version.
 
 Node does not attribute the bundled UI, observer, and startup code to their original files. The report also excludes the listening tool UI and separate build commands. These percentages apply only to the measured modules.
 
@@ -210,7 +226,7 @@ The in-app desktop browser tested the 320 px layout, changed labels, back naviga
 10. Follow the original link. Check reload, Back, and Forward.
 11. Choose Local. Check for unexpected network requests. Disconnect after the page loads. Repeat playback offline.
 12. Check delayed voices, missing voices, and Retry. Compare two local voices with Normal, Slow, and Custom. Listen for clicks and missing syllables.
-13. Check both optional engines with test data. Test consent, cancellation, permission revocation, and Reset. Verify a missing helper cannot trigger a different provider.
+13. Check each optional engine with test data. Test consent, cancellation, permission revocation, and Reset. Verify a missing helper cannot trigger a different provider. Check each saved voice after switching engines.
 14. Check that reuse starts off. Enable it with simulated OpenAI audio. Repeat an identical sample, then change the rate. Only the identical request should show **Cached**. Check private tabs and a change in another tab.
 15. Restore the previous release. Verify that it works.
 16. Record each browser, operating system, and result.

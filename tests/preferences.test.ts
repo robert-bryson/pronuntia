@@ -89,6 +89,7 @@ test('settings persist across reloads and reset only the extension keys', async 
     pronuntiaPreferences: defaults, 'pronuntia.v1.voice': 'voice:2',
     'pronuntia.v1.playback': 'speech', 'pronuntia.v1.speed': 'slow',
     'pronuntia.v1.engine': 'local', 'pronuntia.v1.remoteVoice': '', 'pronuntia.v1.openAIVoice': 'marin',
+    'pronuntia.v1.googleVoice': 'en-US-Chirp3-HD-Kore', 'pronuntia.v1.azureVoice': 'en-US-JennyNeural',
     'pronuntia.v1.reuseAudio': false
   })
   const reopened = preferences(f.area, () => {})
@@ -323,6 +324,23 @@ test('a late read cannot restore an engine after a newer load or during revocati
     return saved
   }
   assert.equal(await store.remoteEnabled(), false)
+})
+
+test('cloud voice choices survive switching providers and never opt a fresh profile in', async () => {
+  const f = fixture()
+  const store = preferences(f.area, () => {})
+  await store.load()
+  assert.equal(store.value.engine, 'local')
+  assert.equal(store.value.googleVoice, 'en-US-Chirp3-HD-Kore')
+  assert.equal(store.value.azureVoice, 'en-US-JennyNeural')
+  await store.save({ engine: 'google', googleVoice: 'en-US-Chirp3-HD-Charon' })
+  await store.save({ engine: 'azure', azureVoice: 'en-US-GuyNeural' })
+  await store.save({ engine: 'local' })
+  assert.deepEqual(await f.reopen(), { ...defaults, googleVoice: 'en-US-Chirp3-HD-Charon', azureVoice: 'en-US-GuyNeural' })
+  await store.save({ engine: 'google', googleVoice: 'en-US-GuyNeural' })
+  assert.equal(store.value.engine, 'local')
+  await store.save(defaults)
+  assert.deepEqual(await f.reopen(), defaults)
 })
 
 test('OpenAI voice and engine persist independently and reset clears every new field', async () => {

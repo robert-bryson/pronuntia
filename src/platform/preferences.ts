@@ -1,8 +1,9 @@
-import { openAIVoices } from '../audio/openai.ts'
+import { isProvider, providers, validVoice, type Provider } from '../audio/cloud.ts'
 import { validRate, type Speed } from '../audio/rate.ts'
 
-export type Engine = 'local' | 'remote' | 'openai'
-export const engineNames = { local: 'Local', remote: 'Remote', openai: 'OpenAI' } as const
+export type Engine = 'local' | 'remote' | Provider
+export const engineNames = { local: 'Local', remote: 'Remote', openai: providers.openai.name,
+  google: providers.google.name, azure: providers.azure.name } as const
 
 export type Preferences = {
   version: 1
@@ -10,13 +11,16 @@ export type Preferences = {
   voice: string
   remoteVoice: string
   openAIVoice: string
+  googleVoice: string
+  azureVoice: string
   reuseAudio: boolean
   playback: 'recording' | 'speech'
   speed: Speed
 }
 
 export const defaults: Readonly<Preferences> = {
-  version: 1, engine: 'local', voice: '', remoteVoice: '', openAIVoice: 'marin', reuseAudio: false,
+  version: 1, engine: 'local', voice: '', remoteVoice: '', openAIVoice: providers.openai.voices[0],
+  googleVoice: providers.google.voices[0], azureVoice: providers.azure.voices[0], reuseAudio: false,
   playback: 'recording', speed: 'normal'
 }
 
@@ -32,7 +36,7 @@ export type StorageArea = {
 // The 0.4.0 object supplies defaults until each field has a versioned key.
 // Browser storage merges top-level keys, even for simultaneous tab edits.
 const legacy = 'pronuntiaPreferences'
-const fields = ['voice', 'playback', 'speed', 'engine', 'remoteVoice', 'openAIVoice', 'reuseAudio'] as const
+const fields = ['voice', 'playback', 'speed', 'engine', 'remoteVoice', 'openAIVoice', 'googleVoice', 'azureVoice', 'reuseAudio'] as const
 const key = (field: typeof fields[number]) => 'pronuntia.v1.' + field
 const keys = [legacy, ...fields.map(key)]
 export const engineKey = key('engine')
@@ -47,18 +51,18 @@ function decode(value: unknown, fromLegacy = false): Preferences | undefined {
   if (!value || typeof value !== 'object') return
   const { version, voice, playback, speed } = value as Partial<Preferences>
   // Fields that did not exist in 0.4.0 cannot express consent.
-  const { engine, remoteVoice, openAIVoice, reuseAudio } = fromLegacy ? defaults : value as Partial<Preferences>
+  const { engine, remoteVoice, openAIVoice, googleVoice, azureVoice, reuseAudio } = fromLegacy ? defaults : value as Partial<Preferences>
   if (version !== 1 || typeof voice !== 'string' || voice.length > 1024 ||
-    (engine !== 'local' && engine !== 'remote' && engine !== 'openai') ||
+    (engine !== 'local' && engine !== 'remote' && !isProvider(engine)) ||
     typeof remoteVoice !== 'string' || remoteVoice.length > 1024 ||
-    typeof openAIVoice !== 'string' || !openAIVoices.includes(openAIVoice) ||
+    !validVoice('openai', openAIVoice) || !validVoice('google', googleVoice) || !validVoice('azure', azureVoice) ||
     typeof reuseAudio !== 'boolean' ||
     (playback !== 'recording' && playback !== 'speech') ||
     (speed !== 'normal' && speed !== 'slow' && !validRate(speed))) return
-  return { version, engine, voice, remoteVoice, openAIVoice, reuseAudio, playback, speed }
+  return { version, engine, voice, remoteVoice, openAIVoice, googleVoice, azureVoice, reuseAudio, playback, speed }
 }
 
-async function readPreferences(area: StorageArea) {
+export async function readPreferences(area: StorageArea) {
   const raw = await area.get(keys)
   const base = raw[legacy] === undefined ? defaults : decode(raw[legacy], true)
   if (!base) return

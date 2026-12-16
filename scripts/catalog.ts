@@ -5,7 +5,7 @@ import formats from 'ajv-formats'
 import schema from '../contracts/entry.schema.json' with { type: 'json' }
 import { normalize, practiceTokens, rankFits, validName } from '../src/core/name.ts'
 import { safeReference } from '../src/core/reference.ts'
-import { indexRecords, speechText, taxonKey, validSpeechText, type Reading, type TaxonRecord } from '../src/core/resolve.ts'
+import { indexRecords, speechText, taxonKey, validIPA, validSpeechText, type Reading, type TaxonRecord } from '../src/core/resolve.ts'
 import { verify, type AuthoredClip } from './media.ts'
 
 type Authored = Omit<TaxonRecord, 'variants'> & {
@@ -39,8 +39,11 @@ export function compile(entries: unknown[], read?: (file: string) => Buffer) {
     for (const v of entry.variants) {
       if (ids.has(v.id)) throw new Error('Duplicate reading ' + v.id)
       ids.add(v.id)
-      for (const text of [v.speakAs, ...(v.words ?? []).map(word => word.speakAs)]) {
-        if (text && !validSpeechText(speechText(text))) throw new Error('Invalid normalized speech text for ' + v.id)
+      for (const guide of [v, ...(v.words ?? [])]) {
+        if (guide.ipa !== undefined && !validIPA(guide.ipa)) throw Error('Invalid IPA for ' + v.id)
+        if (guide.speakAs && !validSpeechText(speechText(guide.speakAs))) {
+          throw new Error('Invalid normalized speech text for ' + v.id)
+        }
       }
       const seen = new Set<string>()
       for (const { word } of v.words ?? []) {
@@ -48,9 +51,10 @@ export function compile(entries: unknown[], read?: (file: string) => Buffer) {
         seen.add(word)
       }
       if (v.state !== 'reviewed') continue
-      const { id, locale, convention, primary, hint, speakAs, references, words } = v
+      const { id, locale, convention, primary, hint, speakAs, ipa, references, words } = v
       primaries.set(locale, (primaries.get(locale) ?? 0) + Number(primary))
       const variant: Reading = { id, locale, convention, primary, hint, speakAs, references, words }
+      if (ipa) variant.ipa = ipa
       if (v.clip) {
         if (allowNameOnly) throw new Error('A recording requires an exact taxon ID for ' + v.id)
         if (!read) throw new Error('Missing audio reader for ' + v.clip.file)

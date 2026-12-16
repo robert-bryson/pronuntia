@@ -1,5 +1,4 @@
 import type { Callbacks, SpeechPort } from './controller.ts'
-import type { Engine } from '../platform/preferences.ts'
 
 export function voiceId(voice: SpeechSynthesisVoice) {
   return voice.voiceURI || JSON.stringify([voice.name, voice.lang])
@@ -16,7 +15,7 @@ export function englishVoices(api?: SpeechSynthesis) {
   return { english, empty: !voices.length, hasRemote: english.some(v => v.localService === false) }
 }
 
-type VoiceChoice = { engine: Exclude<Engine, 'openai'>; id: string }
+type VoiceChoice = { engine: 'local' | 'remote'; id: string }
 export type VoiceList = {
   engine: VoiceChoice['engine']
   choices: SpeechSynthesisVoice[]

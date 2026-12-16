@@ -11,8 +11,10 @@ export type SpeechChannel = {
   disconnect(): void
 }
 export type ExtensionAPI = {
+  tabs: { create(options: { url: string }): Promise<unknown> }
   runtime: {
     id: string
+    getURL(path: string): string
     openOptionsPage(): Promise<void>
     onMessage: { addListener(listener: (msg: unknown, sender: Sender, respond: (result: boolean) => void) => boolean): void }
     onConnect: { addListener(listener: (port: SpeechChannel) => void): void }

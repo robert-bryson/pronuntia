@@ -6,41 +6,46 @@
 <title>Remote voices · Pronuntia</title>
 <style>
   body { margin: 0; background: #f3f6ef; color: #193628; font: 16px/1.55 system-ui, sans-serif; }
-  main { max-width: 32rem; margin: clamp(16px,10vh,108px) auto; padding: clamp(18px,6vw,44px); border: 1px solid #cfddd3; border-radius: 18px; background: white; }
+  main { max-width: 38rem; margin: clamp(12px,4vh,44px) auto; padding: clamp(18px,4vw,32px); border: 1px solid #cfddd3; border-radius: 18px; background: white; }
   strong { color: #41644d; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
   h1 { font: 600 30px/1.2 Georgia,serif; margin: 10px 0; }
   button { font: 600 15px system-ui; color: #155938; background: #edf5ed; border: 0; border-radius: 10px; padding: 12px 16px; margin: 0 4px 6px 0; min-height: 44px; cursor: pointer; }
   #allow, #pair { background: #145c39; color: #fff; }
   button:disabled { opacity: .55; cursor: default; }
-  button:focus-visible, input:focus-visible { outline: 3px solid #0064b5; outline-offset: 2px; }
+  :focus-visible { outline: 3px solid #0064b5; outline-offset: 2px; }
   [hidden] { display: none !important }
   label { font-weight: 600; }
-  input { width: 100%; box-sizing: border-box; margin: 6px 0 14px; border-radius: 8px; border: 1px solid #83a58d; padding: 10px; font: 16px monospace; }
+  input, select { width: 100%; box-sizing: border-box; margin: 6px 0 10px; border-radius: 8px; border: 1px solid #83a58d; padding: 10px; font: inherit; color: inherit; background: #fff; }
+  code { display: block; background: #f3f6ef; font-size: 14px; padding: 8px 12px; border-radius: 8px; overflow-wrap: anywhere; user-select: all; }
+  #firefox, #check-note, #source { font-size: 14px; color: #45624d; }
+  #pair { width: 100%; }
   section { border-top: 1px solid #cfddd3; margin: 16px 0; }
   h2 { font-size: 18px; margin-bottom: 4px; }
   p { margin: 8px 0 14px; }
-  #result { font-size: 14px; margin-bottom: 0; }
+  #result { background: #edf5ed; padding: 10px 14px; border-left: 3px solid #278049; margin: 4px 0 14px; }
+  #result[data-error] { background: #fff2e6; color: #77360d; border-color: #b96124; }
 </style>
 </head>
 <body>
 <main>
   <strong>Pronuntia · Voice and speed</strong>
   <h1>Choose a speech engine</h1>
-  <p>Local speech is the default. A remote provider receives the text you play. This can be a scientific name, a pronunciation guide, a practice word, a comparison sample or the voice preview.</p>
-  <p id="firefox" hidden>Firefox calls this optional permission “Website content”. Choosing a remote engine opens a permission request if necessary.</p>
+  <p>Local speech is the default. A cloud provider receives each name, guide, word or sample you play. The speech is AI-generated. API charges may apply.</p>
+  <p id="firefox" hidden>Firefox may ask for the optional “Website content” permission.</p>
   <section>
-    <h2>OpenAI</h2>
-    <p>OpenAI generates the voice with AI. API charges apply to each request, including previews.</p>
-    <ol>
-      <li>In the release folder, run <code>node pronuntia-openai.mjs</code>. From source, run <code>npm run openai</code>. Use Node.js 24 or later.</li>
-      <li>Use an interactive terminal. Keep the output on screen. Enter your OpenAI API key at the hidden prompt.</li>
-      <li>Copy the temporary pairing code here. Keep your API key in the terminal.</li>
-    </ol>
-    <label for="code">Pairing code</label>
+    <h2><label for="provider">Cloud provider</label></h2>
+    <select id="provider" disabled></select>
+    <div>Run this command in the release folder with Node.js 24 or later.</div>
+    <code id="command"></code>
+    <p id="source"></p>
+    <p id="credentials"></p>
+    <label for="code">Pairing code · 24 characters</label>
     <input id="code" type="password" autocomplete="one-time-code" spellcheck="false" required pattern="[A-Za-z0-9_\-]{24}" title="Enter the 24-character code from the helper.">
-    <button id="pair" disabled>Pair and use OpenAI</button>
+    <button id="pair" disabled>Pair helper</button>
+    <p id="result" role="status">Checking permissions…</p>
     <button id="check" disabled aria-describedby="check-note">Check helper</button>
-    <p id="check-note">Check the local connection without sending speech or using your API balance.</p>
+    <button id="test-provider" disabled aria-describedby="check-note">Check provider</button>
+    <p id="check-note">Check helper tests the local pairing. Check provider contacts the selected service to verify access to the voice. Neither check sends a name or requests audio.</p>
   </section>
   <section id="browser-remote" hidden>
     <h2>Remote browser voices</h2>
@@ -49,7 +54,6 @@
     <button id="allow" disabled>Allow remote voices</button>
   </section>
   <button id="local">Use local voices</button>
-  <p id="result" role="status">Checking permissions…</p>
 </main>
 <script src="consent.js"></script>
 </body>

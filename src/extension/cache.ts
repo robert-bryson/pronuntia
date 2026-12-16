@@ -1,4 +1,4 @@
-import type { Request } from '../audio/openai.ts'
+import type { Request } from '../audio/cloud.ts'
 import { decodeSpeech } from '../audio/pcm.ts'
 
 // A background worker can shut down before the expiry time. No disk fallback.

@@ -32,7 +32,7 @@ const files = new Map([
   [release + '-chromium.zip', packageExtension('chromium')],
   [release + '-firefox.xpi', packageExtension('firefox')],
   [userscriptFile, readFileSync('dist/' + userscriptFile)],
-  ['pronuntia-openai.mjs', await buildHelper()],
+  ['pronuntia-speech.mjs', await buildHelper()],
   ['CREDITS.txt', readFileSync('dist/chromium/CREDITS.txt')],
   ['LICENSE', readFileSync('LICENSE')],
   ['PRIVACY.md', readFileSync('PRIVACY.md')],

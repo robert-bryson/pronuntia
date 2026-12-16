@@ -1,8 +1,8 @@
 # Sources and media
 
-Pronuntia 0.6.0 uses an installed browser voice by default. The optional OpenAI engine generates speech with AI. The build contains ten scientific spellings for comparison and no approved pronunciation guides or recordings. Each extension and the release folder include `CREDITS.txt`. That file lists the recordings in the build.
+Pronuntia 0.7.0 uses an installed browser voice by default. The optional Google Cloud TTS, Microsoft Azure Speech and OpenAI engines generate speech with AI. The build contains ten scientific spellings for comparison and no approved pronunciation guides or recordings. Each extension and the release folder include `CREDITS.txt`. That file lists the recordings in the build.
 
-The separate OpenAI helper includes [ws](https://github.com/websockets/ws) under the MIT license. The release helper includes its license text. The extensions and userscript exclude this dependency.
+The separate speech helper includes [ws](https://github.com/websockets/ws) under the MIT license. The release helper includes its license text. The extensions and userscript exclude this dependency.
 
 ## California poppy
 

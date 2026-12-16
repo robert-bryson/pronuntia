@@ -1,5 +1,5 @@
 import WebSocket from 'ws'
-import { maxBytes, sampleRate, type Request, type Reply } from '../../src/audio/openai.ts'
+import { maxBytes, sampleRate, type Request, type Reply } from '../../src/audio/cloud.ts'
 
 export const model = 'gpt-realtime-2.1-mini'
 const endpoint = 'wss://api.openai.com/v1/realtime?model=' + model

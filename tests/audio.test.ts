@@ -90,6 +90,55 @@ test('a missing end event enables manual Retry and never starts a second request
   }
 })
 
+test('Google and Azure use original spelling with IPA, including after recording failure', () => {
+  for (const provider of ['google', 'azure', 'openai', undefined] as const) {
+    const calls: unknown[] = []
+    const controller = new Controller({
+      provider, availability: () => 'ready', stop() {},
+      start(text, rate, events, ipa) { calls.push({ text, rate, ipa }); events.ended() }
+    }, {
+      stop() {}, start(_text, _rate, events) { events.failed('error') }
+    }, () => {})
+    controller.play({ text: 'test reading', label: 'Quercus × alvordiana', ipa: 'tɛst', file: 'clip.wav' }, 0.77)
+    const supported = provider === 'google' || provider === 'azure'
+    assert.deepEqual(calls, [{ text: supported ? 'Quercus cross alvordiana' : 'test reading', rate: 0.77,
+      ipa: supported ? 'tɛst' : undefined }])
+  }
+})
+
+test('cloud playback failures identify the active service and suggest the correct credentials', () => {
+  for (const provider of ['openai', 'google', 'azure'] as const) {
+    const states: State[] = []
+    const controller = new Controller({
+      provider, availability: () => 'ready', stop() {},
+      start(_text, _rate, events) { events.failed('auth') }
+    }, null, state => states.push(state))
+    controller.play({ text: 'Salvia' })
+    assert.equal(states.at(-1)?.retry, 'ready')
+    const expected = { openai: /OpenAI.*key/, google: /Google.*token/, azure: /Azure.*key.*region/ }
+    assert.match(states.at(-1)!.message, expected[provider])
+  }
+})
+
+test('setup errors name only the selected service and cannot mislabel browser failures', () => {
+  for (const provider of ['azure', undefined] as const) {
+    const states: State[] = []
+    const controller = new Controller({
+      provider, availability: () => 'ready', stop() {},
+      start(_text, _rate, events) { events.failed('setup') }
+    }, null, state => states.push(state))
+    controller.play({ text: 'Salvia' })
+    assert.match(states.at(-1)!.message, provider ? /Azure Speech is disconnected/ : /^Speech failed/)
+  }
+  const states: State[] = []
+  const controller = new Controller({
+    provider: 'google', availability: () => 'ready', stop() {},
+    start(_text, _rate, events) { events.failed('busy') }
+  }, null, state => states.push(state))
+  controller.play({ text: 'Salvia' })
+  assert.match(states.at(-1)!.message, /Google Cloud TTS.*Rate limit/)
+})
+
 test('only the newest request owns callbacks, cancellation and timeout', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const f = fixture()

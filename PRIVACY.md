@@ -1,6 +1,6 @@
 # Privacy
 
-**Local speech is the default.** A new installation or an upgrade from 0.4 uses local speech. Pronuntia never enables remote speech because a local voice is missing.
+**Local speech is the default.** A new installation uses local speech. Updates can retain your previous choice. Pronuntia never enables remote speech because a local voice is missing.
 
 ## Page access
 
@@ -19,11 +19,17 @@ Pronuntia has no analytics, remote code, hosted service, or iNaturalist API requ
 | --- | --- |
 | Local | Pronuntia sends the speech text to an installed English voice. The browser must report [localService](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService) as true. Pronuntia relies on the browser and operating system for this information. |
 | Remote browser voices | The browser sends the speech text to its voice provider. Only English voices with `localService` set to false qualify. The provider and its data practices depend on your browser and voice. |
+| Google Cloud TTS | The helper sends the speech text, voice, speed and any reviewed phonetic transcription to the [Cloud Text-to-Speech API](https://docs.cloud.google.com/text-to-speech/docs/reference/rest/v1/text/synthesize) over HTTPS. It sends an OAuth access token and project ID. |
+| Microsoft Azure Speech | The helper sends the speech text, voice, speed and any reviewed phonetic transcription as speech markup to the [Azure Speech API](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-text-to-speech) over HTTPS. It uses the resource key and the regional endpoint you select. |
 | OpenAI | A separate helper on your device sends the speech text, voice, speed, and fixed pronunciation instructions to the [OpenAI Realtime API](https://developers.openai.com/api/docs/guides/realtime/) over an encrypted connection. OpenAI authenticates the request with your key and generates audio with AI. API charges and [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data/) apply. |
 
 The speech text can be a displayed scientific name, a comparison sample, a reviewed pronunciation, a word, or the fixed preview “California poppy.” A name can reveal your interest in a species. Avoid remote speech for names you want to keep private. Pronuntia excludes the page URL, location, observation ID, photos, and iNaturalist account details from speech requests. An online provider can receive connection information such as your IP address.
 
-Selecting an engine, pairing the helper, and using **Check helper** send no speech request. Once you opt in, a speaker click, Replay, Slower, Retry, Play sample, a reading change, word practice, or a voice preview can use that engine. A failed packaged recording can also use the selected speech engine for that request. There are no recordings in this build.
+All three cloud services generate speech with AI. Each speech request can incur a charge. The helper contacts only the selected provider for each request.
+
+Pairing and **Check helper** stay on your computer. **Check provider** authenticates with the selected service. It requests the [US English voice list](https://docs.cloud.google.com/text-to-speech/docs/reference/rest/v1/voices/list) from Google, the regional voice list from Azure, or a voice session from OpenAI. This check sends no scientific name and requests no audio.
+
+Once you opt in, a speaker click, Replay, Slower, Retry, Play sample, a reading change, word practice, or a voice preview can use that engine. A failed packaged recording can also use the selected speech engine for that request. There are no recordings in this build.
 
 ## Consent and cancellation
 
@@ -35,19 +41,19 @@ Switching engines or closing the panel stops current playback. Cancellation cann
 
 Firefox can keep its optional grant when you select Local. To revoke the grant, open `about:addons`, select Pronuntia, and check its permissions. Revocation also switches the extension to Local. If saving fails, check the engine again in other tabs and after reloading.
 
-## OpenAI key and pairing
+## Credentials and pairing
 
-Enter the API key only at the helper's hidden terminal prompt, or use an existing `OPENAI_API_KEY` environment variable. Follow [OpenAI's key safety guidance](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety). The helper uses the key in memory. It writes no key, text, or audio files. It connects only to OpenAI for speech.
+Enter credentials only in the terminal. The helper hides keys and tokens. You can also supply them through the environment. Use `GOOGLE_CLOUD_PROJECT` and `GOOGLE_ACCESS_TOKEN`, `AZURE_SPEECH_REGION` and `AZURE_SPEECH_KEY`, or `OPENAI_API_KEY`. Keep secrets out of command history, project files, browser fields, and chat. The helper holds credentials in memory. It writes no key, token, speech text, or audio files.
 
 Keep the temporary pairing code private. The helper requires an interactive terminal to display the code. It stops if you redirect the output. Do not share a terminal recording. Press **Ctrl+C** to stop the helper.
 
-The helper listens on `127.0.0.1:39761` on your computer. The extension connects over a local WebSocket. The helper checks the origin and accepts only extension connections. Each side proves it has the pairing code before the extension sends speech text. The extension never receives the API key.
+The helper listens on `127.0.0.1:39761` on your computer. The extension connects over a local WebSocket. The helper checks the origin and accepts only extension connections. Each side proves it has the pairing code for the selected provider before the extension sends speech text. The code can pair any provider enabled in that helper. The extension never receives provider credentials.
 
-Enter the temporary code only on the extension's setup page. The extension keeps the code in [session storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/session), outside the page and content script. Switching away from OpenAI or selecting Reset clears the pairing. A browser restart or extension reload also ends the session. Each helper restart creates a new code.
+Enter the temporary code only on the extension's setup page. The extension keeps the code in [session storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/session), outside the page and content script. Switching providers replaces the pairing. Selecting Local, a browser voice, or Reset clears it. A browser restart or extension reload also ends the session. Each helper restart creates a new code.
 
 ## Optional OpenAI audio reuse
 
-**Reuse OpenAI audio** is off by default. When enabled, the extension can keep the speech text, voice, speed, pairing identifier, and generated audio in memory. Other regular iNaturalist tabs with the same pairing can reuse an exact match. The extension checks the pairing and permission before each replay. Private tabs and tabs with unknown privacy status skip the cache. Browser voices never use it.
+**Reuse OpenAI audio** is off by default. When enabled, the extension can keep the speech text, voice, speed, pairing identifier, and generated audio in memory. Other regular iNaturalist tabs with the same pairing can reuse an exact match. The extension checks the pairing and permission before each replay. Private tabs and tabs with unknown privacy status skip the cache. Google, Azure and browser voices never use it.
 
 The limit is 12 clips and 4 MiB of encoded audio. The extension removes the least recently used clips first. Each clip expires 10 minutes after creation. A replay does not extend that time. The browser can stop the background script and clear the clips sooner.
 
@@ -55,7 +61,7 @@ Turn reuse off to clear the clips. Changing engines, pairing again, selecting **
 
 ## Settings and trials
 
-The extensions use [local extension storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/local) for the settings format, engine, voice choices, playback mode, speed, and reuse preference. Each engine selection or Reset also saves a new random identifier. Only a session code with that identifier can activate OpenAI. The identifier alone cannot authorize speech.
+The extensions use [local extension storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/local) for the settings format, engine, voice choices, playback mode, speed, and reuse preference. Each engine selection or Reset also saves a new random identifier. Only a session code with that identifier and provider can activate cloud speech. The identifier alone cannot authorize speech.
 
 Pronuntia does not sync settings between devices or write names, URLs, audio, or playback history to extension storage. **Compare voices** shows up to six completed results per sample with voice, rate, start delay, cache status, and any rating you select. These results stay in the panel on this page. **Clear results**, **Reset**, or a reload clears them. **Reset** also restores the defaults.
 
@@ -63,6 +69,6 @@ The userscript supports only browser voices. Its settings and consent last for t
 
 The separate listening tool uses local voices. It keeps trials in memory until you reload or close the page. **Export JSON** saves the system description, voice, identifier, speed, speech text, reference URL, verdict, and notes to a local file. Check that file before sharing it.
 
-The source project includes two separate terminal checks. Both contact OpenAI and write a diagnostic report under `local/`. The session check sends no name and requests no audio. The speech check sends the California poppy sample and saves a WAV file on success. Delete the output folder when you finish. The extension and regular helper never run these checks.
+The source project includes two terminal checks. Both write a diagnostic report under `local/`. The connection check contacts one selected provider. It sends no name and requests no audio. The OpenAI speech check sends the California poppy sample and saves a WAV file on success. Delete the output folder when you finish. The extension and regular helper never run these checks.
 
 A guide or recording credit opens in a new tab only when selected. Links use `noopener noreferrer`. Sites, browsers, voice providers, and userscript managers have their own privacy practices.

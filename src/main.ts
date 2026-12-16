@@ -1,5 +1,6 @@
 import { observe, type Binding } from './inat/observe.ts'
 import { Controller } from './audio/controller.ts'
+import type { Provider } from './audio/cloud.ts'
 import { speechPort } from './audio/speech.ts'
 import { resolve } from './core/resolve.ts'
 import { catalog, media, storage, remoteAccess } from './platform/package.ts'
@@ -26,7 +27,6 @@ function mount(previous?: Readonly<Preferences>) {
   }
   const local = browserSpeech('local')
   const remote = browserSpeech('remote')
-  const openai = remoteAccess?.openai(() => store.value)
   const canPlay = (event: Event) => event.isTrusted || engine === 'local'
   const panel = createPanel({
     settings: { store, voices: () => (engine === 'remote' ? remote : local).voices(), recordings: !!media, remoteAccess },
@@ -43,7 +43,7 @@ function mount(previous?: Readonly<Preferences>) {
       if (!selected) return
       if (controller !== selected) controller.stop()
       controller = selected
-      controller.play(store.value.playback === 'speech' ? { text: item.text } : item, speed)
+      controller.play(store.value.playback === 'speech' ? { ...item, file: undefined } : item, speed)
     },
     choose(variant, event) {
       if (!active) return
@@ -52,10 +52,12 @@ function mount(previous?: Readonly<Preferences>) {
     },
     close
   })
+  const cloud = (provider: Provider) => remoteAccess &&
+    new Controller(remoteAccess.cloud(provider, () => store.value), media, panel.report)
   const controllers = {
     local: new Controller(local, media, panel.report),
     remote: new Controller(remote, media, panel.report),
-    openai: openai && new Controller(openai, media, panel.report)
+    openai: cloud('openai'), google: cloud('google'), azure: cloud('azure')
   }
   let controller = controllers.local
   void store.load()

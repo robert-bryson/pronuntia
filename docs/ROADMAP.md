@@ -1,16 +1,16 @@
 # Pronuntia implementation roadmap
 
-**0.6.0 is a local preview.** The [release notes](RELEASE.md) describe speed, voice comparisons, and optional OpenAI audio reuse. The [engineering review](REVIEW.md) covers the earlier consent and playback fixes. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
+**0.7.0 is a local preview.** The [release notes](RELEASE.md) describe Google Cloud TTS, Microsoft Azure Speech, and connection checks. The [engineering review](REVIEW.md) covers the earlier consent and playback fixes. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
 
 ### Progress on December 16, 2026
 
 | Work | Status | Next check |
 | --- | --- | --- |
-| A. Desktop verification | The [test log](TESTED.md) covers the 0.4.0 installations, 0.4.2 List layout, 0.5.0 Firefox test on California poppy, and 0.6.0 local tests. | Run Playwright on a host that can start both browsers. Test 0.6.0 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
+| A. Desktop verification | The [test log](TESTED.md) covers the 0.4.0 installations, 0.4.2 List layout, 0.5.0 Firefox test on California poppy, and local tests for 0.6.0 and 0.7.0. | Run Playwright on a host that can start both browsers. Test 0.7.0 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
 | B. Reviewed readings | The [listening tool](../CONTRIBUTING.md#compare-two-pronunciations) covers all ten names. Tests exercise reviewed variants in all three builds. | Compare California poppy with a reference on two systems. Keep each proposal out of releases until a reviewer approves it. |
 | C. Recordings | A synthetic WAV exercises validation, packaging, playback fallback, and rollback. | Obtain permission and review the first real clip. Check the installed extensions on the live site. |
 | D. Voice and speed | Implemented and tested. Extensions save local choices. The userscript keeps them for one page. | Retest on a second operating system. |
-| Optional remote speech | The simulated provider and local pairing tests passed. Two live OpenAI checks returned no audio. | Isolate the provider failure with a [session check](../CONTRIBUTING.md#check-an-openai-session). Verify audio, latency, and costs with permission before distribution. |
+| Optional remote speech | The simulated provider and local pairing tests passed. Two live OpenAI checks returned no audio. | Run [connection checks](../CONTRIBUTING.md#check-a-provider-connection). Verify audio, latency, and costs with permission before distribution. |
 | Speech quality | Two installed voices completed California poppy. The comparison panel covers ten names. | Repeat in installed browsers on two systems. Compare audible endings, stress, and start delay. |
 | Firefox signing | [Local preparation](../CONTRIBUTING.md#prepare-firefox-signing-files-locally) produces verified source and unsigned archives. | Get approval before external submission. |
 | E. Distribution | The release workflow checks the new build against the verified checksum list. Test results and open checks are documented. | Finish the release checks before creating a remote, pushing a tag, or publishing. |
@@ -109,7 +109,7 @@ For any permission change, review the Firefox data declaration. Update the [priv
 ## 0.5 — Offer remote speech by choice
 
 - [x] Keep Local as the default for new installations and upgrades. Require an explicit opt-in for remote browser voices.
-- [x] Add an OpenAI option to both extensions. Keep the key in the [local helper](../tools/openai/main.ts). Limit access to paired requests. Show the AI disclosure and billing notice.
+- [x] Add an OpenAI option to both extensions. Keep the key in the [local helper](../tools/speech/main.ts). Limit access to paired requests. Show the AI disclosure and billing notice.
 - [x] Keep the listening tool local. Restrict the userscript to browser voices. Update [privacy](../PRIVACY.md), permission checks, and Reset.
 - [x] Test permission changes during setup and playback. Bind the session code to the saved choice. Check the selected browser voice across tabs before speech starts.
 - [ ] Check real provider output with permission to send names and use a billed API account. Measure the first audio delay and compare the same names at both speeds. Repeat on a second system.
@@ -123,6 +123,14 @@ For any permission change, review the Firefox data declaration. Update the [priv
 - [x] Add a local helper check and separate diagnostics for OpenAI session setup and one speech request. Omit raw provider errors and secrets.
 - [x] Make reuse optional. Limit the in-memory cache by pairing, exact request, time, count, and encoded size. Check consent before reuse. Exclude private tabs.
 - [ ] Verify real remote audio and compare the ten names on two systems. Check for unwanted text, wrong stress, pauses, and clipped endings. Record the requested rate, first audio, start delay, and any charge.
+
+## 0.7 — Add Google Cloud TTS and Microsoft Azure Speech
+
+- [x] Keep Local as the default. Save separate voice choices. Require a pairing for each selected cloud service.
+- [x] Use one terminal helper. Keep credentials outside the extension. Separate local pairing checks from provider checks.
+- [x] Use reviewed phonetic transcriptions where available. Exclude drafts from the builds.
+- [x] Test both services with simulated responses, including errors, cancellation and incorrect provider selections.
+- [ ] Verify the providers with real accounts after approval. Check voice availability, audio, speed, stress and latency.
 
 ## Firefox installation that survives a restart
 

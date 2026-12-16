@@ -9,7 +9,7 @@ export type Clip = {
   source: string
 }
 
-type Word = { word: string; hint: string; speakAs: string }
+type Word = { word: string; hint: string; speakAs: string; ipa?: string }
 export type Reading = {
   id: string
   locale: string
@@ -17,6 +17,7 @@ export type Reading = {
   primary: boolean
   hint: string
   speakAs?: string
+  ipa?: string
   references: string[]
   words?: Word[]
   clip?: Clip
@@ -57,6 +58,7 @@ function lookup(catalog: Catalog, { taxonId, name, rank }: Candidate) {
 export type Playback = {
   label: string
   text: string
+  ipa?: string
   hint?: string
   guided: boolean
   file?: string
@@ -71,6 +73,12 @@ export function validSpeechText(text: unknown): text is string {
   return typeof text === 'string' && !!text.trim() && text.length <= 300 && !/[<>\p{Cc}]/u.test(text)
 }
 
+// Plain transcription only. Never accept XML or provider-specific markup.
+export function validIPA(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 300 && /\p{L}/u.test(value) &&
+    /^[\p{L}\p{M} .ˈˌːˑ‿]+$/u.test(value)
+}
+
 export function resolve(catalog: Catalog, candidate: Candidate, conflict: boolean,
   requested: string | null = null, locale = 'en-US'): Decision {
   const record = conflict ? undefined : lookup(catalog, candidate)
@@ -79,6 +87,7 @@ export function resolve(catalog: Catalog, candidate: Candidate, conflict: boolea
   return {
     label: candidate.name,
     text: speechText(reading?.speakAs ?? candidate.name),
+    ...(reading?.ipa && { ipa: reading.ipa }),
     guided: !!reading?.speakAs,
     hint: reading?.hint,
     file: reading?.clip?.file,
@@ -89,6 +98,7 @@ export function resolve(catalog: Catalog, candidate: Candidate, conflict: boolea
 export function practiceWords(plan: Decision): Playback[] {
   return practiceTokens(plan.label).map(label => {
     const guide = plan.reading?.words?.find(entry => entry.word === label)
-    return { label, text: speechText(guide?.speakAs ?? label), hint: guide?.hint, guided: !!guide }
+    return { label, text: speechText(guide?.speakAs ?? label), hint: guide?.hint, guided: !!guide,
+      ...(guide?.ipa && { ipa: guide.ipa }) }
   })
 }

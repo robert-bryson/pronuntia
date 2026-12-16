@@ -1,6 +1,5 @@
-import { maxBytes, sampleRate, type Reply } from './openai.ts'
+import { maxBytes, sampleRate, type Provider, type Reply } from './cloud.ts'
 import type { SpeechChannel } from '../extension/api.ts'
-import type { Preferences } from '../platform/preferences.ts'
 import type { Callbacks, SpeechPort } from './controller.ts'
 
 // A half cosine has a flat slope at both ends of a fade.
@@ -34,13 +33,14 @@ export function decodeSpeech(pcm: string) {
   return samples
 }
 
-export function openAIPort(connect: () => SpeechChannel,
-  preferences: () => Pick<Preferences, 'openAIVoice' | 'reuseAudio'>): SpeechPort {
+export function cloudPort(provider: Provider, connect: () => SpeechChannel,
+  preferences: () => { voice: string; reuseAudio: boolean }): SpeechPort {
   let cancel: (() => void) | undefined
   return {
+    provider,
     availability: () => 'ready',
     startTimeout: 25000,
-    start(text, rate, events) {
+    start(text, rate, events, ipa) {
       const context = new AudioContext()
       let channel: SpeechChannel | undefined
       let source: AudioBufferSourceNode | undefined
@@ -61,7 +61,7 @@ export function openAIPort(connect: () => SpeechChannel,
         events.failed(reason)
       }
       cancel = cleanup
-      const { openAIVoice, reuseAudio } = preferences()
+      const { voice, reuseAudio } = preferences()
       // Resume while the click still grants audio activation.
       void context.resume().then(() => {
         if (cancel !== cleanup) return
@@ -92,7 +92,7 @@ export function openAIPort(connect: () => SpeechChannel,
             events.started({ cached: reply.cached, firstAudioMs: reply.firstAudioMs })
           } catch { failed('provider') }
         })
-        channel.postMessage({ text, rate, voice: openAIVoice, reuseAudio })
+        channel.postMessage({ text, rate, voice, reuseAudio, ...(ipa && { ipa }) })
       }).catch(() => failed('blocked'))
     },
     stop() { cancel?.() }

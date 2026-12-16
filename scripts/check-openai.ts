@@ -1,7 +1,7 @@
-import { providerError, providerMessages } from '../src/audio/errors.ts'
+import { cloudError } from '../src/audio/errors.ts'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { synthesize } from '../tools/openai/realtime.ts'
-import { terminalKey } from '../tools/openai/terminal.ts'
+import { synthesize } from '../tools/speech/realtime.ts'
+import { terminalKey } from '../tools/speech/terminal.ts'
 import { poppyCheck } from './poppy-check.ts'
 
 // This is a separate, explicit, potentially billable command. Never run it in CI.
@@ -17,7 +17,7 @@ if (wave) {
   writeFileSync(folder + '/poppy.wav', wave, { flag: 'wx', mode: 0o600 })
   console.log('Listen to ' + folder + '/poppy.wav')
 } else {
-  console.error(providerMessages[providerError(report.error)])
+  console.error(cloudError('openai', report.error))
   console.error('Check failed (' + report.error + '). No automatic retry.')
   process.exitCode = 1
 }

@@ -121,7 +121,7 @@ export function createPanel(actions: Actions) {
         retry.hidden = true
         retryRequest = undefined
         const engine = actions.settings.store.value.engine
-        status.textContent = engineNames[engine] + ' speech selected. Choose Replay.'
+        status.textContent = engineNames[engine] + ' selected. Choose Replay.'
       }
     },
     show(decision: Decision, event: Event, slower = false, keyboard = false) {
@@ -153,7 +153,7 @@ export function createPanel(actions: Actions) {
     report(state: State) {
       settings.comparison.report(state)
       const clip = state.source === 'recording' ? plan.reading?.clip : undefined
-      const source = clip ? 'Recording' : last.guided ? 'Synthesized · reviewed guide (estimate)' : 'Synthesized estimate'
+      const source = clip ? 'Recording' : last.guided || state.phonetic ? 'Synthesized · reviewed guide (estimate)' : 'Synthesized estimate'
       const target = last === plan ? '' : last.label + ' · '
       const instruction = state.retry === 'ready' ? ' Choose Retry.' : ''
       const timing = playbackTiming(state)

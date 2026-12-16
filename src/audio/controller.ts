@@ -1,4 +1,6 @@
-import { providerMessages, type ProviderError } from './errors.ts'
+import { cloudError, type ProviderError } from './errors.ts'
+import type { Provider } from './cloud.ts'
+import { speechText } from '../core/resolve.ts'
 import { presets, speechRate, type Speed } from './rate.ts'
 
 type Timing = { cached?: boolean; firstAudioMs?: number; startMs?: number }
@@ -9,14 +11,16 @@ export type Callbacks = {
   failed(reason: 'blocked' | 'error' | 'timeout' | 'stalled' | 'consent' | 'setup' | ProviderError): void
 }
 export type Port = {
-  start(input: string, rate: number, events: Callbacks): void
+  start(input: string, rate: number, events: Callbacks, ipa?: string): void
   stop(): void
 }
 export type SpeechPort = Port & {
+  readonly provider?: Provider
   availability(): 'ready' | 'missing' | 'remoteMissing' | 'waiting' | 'unsupported'
   readonly startTimeout?: number
 }
 export type State = Timing & {
+  phonetic?: boolean
   source: 'recording' | 'speech'
   message: string
   retry: 'none' | 'ready' | 'waiting'
@@ -68,13 +72,16 @@ export class Controller {
     this.report({ source: 'speech', message, retry: 'ready' })
   }
 
-  play(item: { text: string; file?: string }, speed: Speed = 'normal', requested = performance.now()) {
+  play(item: { text: string; file?: string; label?: string; ipa?: string }, speed: Speed = 'normal', requested = performance.now()) {
     this.stop()
     const id = this.serial
     const clip = item.file && this.media ? this.media : null
     const source = clip ? 'recording' : 'speech'
+    const phonetic = !clip && !!item.ipa && !!item.label &&
+      (this.speech.provider === 'google' || this.speech.provider === 'azure')
     let timing: Timing = {}
-    const status = (message: string, retry: State['retry'] = 'none') => this.report({ source, message, retry, ...timing })
+    const status = (message: string, retry: State['retry'] = 'none') =>
+      this.report({ source, message, retry, ...timing, ...(phonetic && { phonetic }) })
     if (!clip) {
       const availability = this.speech.availability()
       if (availability !== 'ready') {
@@ -103,27 +110,28 @@ export class Controller {
         if (this.serial !== id) return
         this.active = undefined
         this.stop()
-        this.report({ source, message: 'Finished', retry: 'none', completed: true, ...timing })
+        this.report({ source, message: 'Finished', retry: 'none', completed: true, ...timing, ...(phonetic && { phonetic }) })
       },
       failed: reason => {
         if (this.serial !== id) return
         this.stop()
-        if (clip && reason !== 'blocked' && reason !== 'stalled') return this.play({ text: item.text }, speed, requested)
-        status({
+        if (clip && reason !== 'blocked' && reason !== 'stalled') return this.play({ ...item, file: undefined }, speed, requested)
+        const local: Record<string, string> = {
           blocked: 'Playback was blocked.',
           consent: 'Remote speech is off. Check Voice and speed or switch to Local.',
-          setup: 'OpenAI is disconnected. Start the helper and pair it under Voice and speed.',
-          ...providerMessages,
           timeout: 'Speech did not start.',
           stalled: 'Playback did not finish.',
           error: 'Speech failed.'
-        }[reason], 'ready')
+        }
+        const provider = this.speech.provider
+        status(local[reason] ?? (provider ? cloudError(provider, reason) : 'Speech failed.'), 'ready')
       }
     }
     status('Starting…')
     this.timer = setTimeout(() => events.failed('timeout'), clip ? recordingTimeout : this.speech.startTimeout ?? speechTimeout)
     try {
       if (clip) clip.start(item.file!, speed === 'slow' ? 0.75 : speed === 'normal' ? 1 : speed, events)
+      else if (phonetic) port.start(speechText(item.label!), speechRate(speed), events, item.ipa)
       else port.start(item.text, speechRate(speed), events)
     } catch { events.failed('error') }
   }

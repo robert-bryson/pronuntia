@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import pkg from '../package.json' with { type: 'json' }
 import type { compile } from './catalog.ts'
 import type { Catalog } from '../src/core/resolve.ts'
-import { relayPort } from '../src/audio/openai.ts'
+import { relayPort } from '../src/audio/cloud.ts'
 
 const matches = ['https://www.inaturalist.org/*', 'https://inaturalist.org/*']
 const name = 'Pronuntia'

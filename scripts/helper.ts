@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 
 export function verifyHelperImports(imports: readonly { path: string }[]) {
   for (const { path } of imports) {
-    if (!isBuiltin(path)) throw Error('Unexpected runtime dependency in OpenAI helper: ' + path)
+    if (!isBuiltin(path)) throw Error('Unexpected runtime dependency in speech helper: ' + path)
   }
 }
 
@@ -12,7 +12,7 @@ export function verifyHelperImports(imports: readonly { path: string }[]) {
 export async function buildHelper() {
   const licenses = ['LICENSE', 'node_modules/ws/LICENSE'].map(file => readFileSync(file, 'utf8'))
   const result = await build({
-    entryPoints: ['tools/openai/main.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node24',
+    entryPoints: ['tools/speech/main.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node24',
     write: false, metafile: true, minifySyntax: true,
     // Use the pure JS implementation even when optional native packages are installed.
     define: { 'process.env.WS_NO_BUFFER_UTIL': 'true', 'process.env.WS_NO_UTF_8_VALIDATE': 'true' },

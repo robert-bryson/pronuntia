@@ -1,6 +1,7 @@
 import type { Catalog } from '../core/resolve.ts'
 import { mediaPort } from '../audio/media.ts'
-import { openAIPort } from '../audio/pcm.ts'
+import { cloudPort } from '../audio/pcm.ts'
+import { providers, type Provider } from '../audio/cloud.ts'
 import type { SpeechChannel } from '../extension/api.ts'
 import type { Preferences, StorageArea } from './preferences.ts'
 
@@ -31,11 +32,14 @@ export const storage = __EXTENSION__ ? extensionStorage() : undefined
 const runtime = () => (__FIREFOX__ ? browser : chrome).runtime
 export const remoteAccess = __EXTENSION__ ? {
   firefox: __FIREFOX__,
-  async open() {
-    if (await runtime().sendMessage('pronuntia:open-consent') !== true) throw Error('Settings unavailable')
+  async open(provider?: Provider) {
+    const message = provider ? 'pronuntia:setup:' + provider : 'pronuntia:open-consent'
+    if (await runtime().sendMessage(message) !== true) throw Error('Settings unavailable')
   },
   async allowed() { return !__FIREFOX__ || await runtime().sendMessage('pronuntia:check-consent') === true },
-  openai: (preferences: () => Readonly<Preferences>) =>
-    openAIPort(() => runtime().connect({ name: 'pronuntia:openai' }), preferences)
+  cloud: (provider: Provider, preferences: () => Readonly<Preferences>) =>
+    cloudPort(provider, () => runtime().connect({ name: 'pronuntia:' + provider }), () => ({
+      voice: preferences()[providers[provider].field], reuseAudio: provider === 'openai' && preferences().reuseAudio
+    }))
 } : undefined
 export const media = __HAS_MEDIA__ ? mediaPort(file => chrome.runtime.getURL(file)) : null

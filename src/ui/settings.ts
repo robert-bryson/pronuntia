@@ -1,7 +1,7 @@
-import { openAIVoices } from '../audio/openai.ts'
+import { cloudVoiceLabel, isProvider, providers, type Provider } from '../audio/cloud.ts'
 import { rateRange, speechRate } from '../audio/rate.ts'
 import { voiceId, type VoiceList } from '../audio/speech.ts'
-import { defaults, type Engine, type Preferences, type PreferenceStore } from '../platform/preferences.ts'
+import { defaults, engineNames, type Engine, type Preferences, type PreferenceStore } from '../platform/preferences.ts'
 import { button, element } from './controls.ts'
 import { renderVoices } from './voices.ts'
 import { createComparison } from './comparison.ts'
@@ -11,7 +11,7 @@ export type Settings = {
   store: PreferenceStore
   voices(): VoiceList
   recordings: boolean
-  remoteAccess?: { firefox: boolean; open(): Promise<void> }
+  remoteAccess?: { firefox: boolean; open(provider?: Provider): Promise<void> }
 }
 
 export function createSettings(settings: Settings, preview: (event: MouseEvent) => void,
@@ -53,21 +53,22 @@ export function createSettings(settings: Settings, preview: (event: MouseEvent) 
 
   const { select: engine } = field('Speech engine', {
     local: 'Local · on this device', remote: 'Remote · browser voices',
-    ...(remoteAccess ? { openai: 'OpenAI · your API key' } : {})
+    ...(remoteAccess ? { openai: 'OpenAI · your API key', google: providers.google.name, azure: providers.azure.name } : {})
   })
   const consent = element('div', '', 'consent')
   const explanation = element('div')
   explanation.id = 'remote-explanation'
   const allow = button('', async event => {
     if (!event.isTrusted) return
+    const target = pending ?? store.value.engine
     if (pending === 'remote') {
       if (!voices().hasRemote) return render()
       if (!remoteAccess?.firefox) return save(event, { engine: 'remote' })
-    } else if (pending !== 'openai' && store.value.engine !== 'openai') return
+    } else if (!isProvider(target)) return
     if (!remoteAccess) return
     feedback = 'Finish setup in the extension tab, then return here.'
     render()
-    try { await remoteAccess.open() } catch {
+    try { await remoteAccess.open(isProvider(target) ? target : undefined) } catch {
       feedback = 'Could not open the extension settings. Try reloading the page.'
       render()
     }
@@ -81,7 +82,7 @@ export function createSettings(settings: Settings, preview: (event: MouseEvent) 
   engine.onchange = event => {
     if (!event.isTrusted) return render()
     if (engine.value === 'local') return save(event, { engine: 'local' })
-    pending = engine.value === store.value.engine ? undefined : engine.value === 'openai' ? 'openai' : 'remote'
+    pending = engine.value === store.value.engine ? undefined : isProvider(engine.value) ? engine.value : 'remote'
     feedback = ''
     render()
   }
@@ -91,9 +92,12 @@ export function createSettings(settings: Settings, preview: (event: MouseEvent) 
     if (voice.value && !voices().choices.some(v => voiceId(v) === voice.value)) return render()
     save(event, store.value.engine === 'remote' ? { remoteVoice: voice.value } : { voice: voice.value })
   }
-  const aiVoice = remoteAccess ? field('OpenAI voice',
-    Object.fromEntries(openAIVoices.map(id => [id, id[0]!.toUpperCase() + id.slice(1)]))) : null
-  if (aiVoice) aiVoice.select.onchange = event => save(event, { openAIVoice: aiVoice.select.value })
+  const cloudVoices = remoteAccess ? Object.values(providers).map(provider => {
+    const { label, select } = field(provider.name + ' voice',
+      Object.fromEntries(provider.voices.map(id => [id, cloudVoiceLabel(id)])))
+    select.onchange = event => save(event, { [provider.field]: select.value })
+    return { provider, label, select }
+  }) : []
   const reuse = element('input')
   reuse.type = 'checkbox'
   const cache = element('label', '', 'reuse')
@@ -139,19 +143,21 @@ export function createSettings(settings: Settings, preview: (event: MouseEvent) 
       feedback = ''
     }
     const remote = current.engine === 'remote'
-    const ai = current.engine === 'openai'
+    const cloud = isProvider(current.engine) ? providers[current.engine] : undefined
     const target = pending ?? current.engine
     engine.value = target
-    consent.hidden = !pending && !ai
+    consent.hidden = !pending && !cloud
     if (consent.hidden) engine.removeAttribute('aria-describedby')
     else engine.setAttribute('aria-describedby', explanation.id)
     cancel.hidden = !pending
     allow.disabled = target === 'remote' && !list.hasRemote
-    allow.textContent = target === 'openai' ? 'OpenAI setup' :
+    const service = isProvider(target) ? providers[target] : undefined
+    allow.textContent = service ? service.name + ' setup' :
       remoteAccess?.firefox ? 'Continue in Firefox' : 'Allow remote voices'
-    explanation.textContent = target === 'openai'
-      ? ai ? 'To pair a new helper or restore a connection, open setup.'
-        : 'OpenAI generates an AI voice from the text you play. This uses your API balance. Pair the local helper to continue.'
+    explanation.textContent = service
+      ? service === cloud ? 'Open setup to check the connection or pair a new helper.'
+        : service.name + ' receives the text you play and generates AI speech. API charges may apply. ' +
+          engineNames[current.engine] + ' stays active until you pair the helper.'
       : !list.hasRemote ? 'This browser lists no remote English voices. Your current engine stays on.'
         : 'Your browser sends each name, practice word or preview to its speech provider. Your current engine stays on until you allow this.'
     const title = remote ? 'Remote English voice' : 'Local English voice'
@@ -159,14 +165,14 @@ export function createSettings(settings: Settings, preview: (event: MouseEvent) 
       voice.setAttribute('aria-label', title)
       voiceCaption.data = title
     }
-    voiceLabel.hidden = ai || !!pending
+    voiceLabel.hidden = !!cloud || !!pending
     renderVoices(voice, list, remote ? current.remoteVoice : current.voice)
-    if (aiVoice) {
-      aiVoice.label.hidden = !ai || !!pending
-      aiVoice.select.value = current.openAIVoice
-      cache.hidden = aiVoice.label.hidden
-      reuse.checked = current.reuseAudio
+    for (const { provider, label, select } of cloudVoices) {
+      label.hidden = provider !== cloud || !!pending
+      select.value = current[provider.field]
     }
+    cache.hidden = current.engine !== 'openai' || !!pending
+    reuse.checked = current.reuseAudio
     sample.disabled = !!pending
     comparison.render(!!pending)
     speed.value = typeof current.speed === 'number' ? 'custom' : current.speed
@@ -174,9 +180,9 @@ export function createSettings(settings: Settings, preview: (event: MouseEvent) 
     slider.value = String(speechRate(current.speed))
     labelRate()
     if (playback) playback.value = current.playback
-    notice.hidden = !remote && !ai && !list.missing
-    if (ai) {
-      notice.textContent = 'OpenAI · AI-generated speech. API charges apply.'
+    notice.hidden = !remote && !cloud && !list.missing
+    if (cloud) {
+      notice.textContent = cloud.name + ' · AI-generated speech. API charges may apply.'
     } else if (remote) {
       notice.textContent = list.missing ? 'Saved remote voice unavailable. Choose another voice or Local.'
         : 'Remote speech · Your browser sends spoken text to its provider.'

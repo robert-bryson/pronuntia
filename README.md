@@ -2,7 +2,7 @@
 
 Pronuntia adds a speaker beside scientific names on iNaturalist. Use it on a taxon page, an observation, or an Explore card. **The pronunciation is an estimate.**
 
-**Pronuntia 0.6.0 uses Local by default.** It uses an installed English voice. You need no account, key, or helper. This preview has no automatic updates. Enable only one copy at a time.
+**Pronuntia 0.7.0 uses Local by default.** It uses an installed English voice. You need no account, key, or helper. This preview has no automatic updates. Enable only one copy at a time.
 
 To hear two voices read the same name, open **Voice and speed → Compare voices**. Start with California poppy. You can [adjust the speed and compare results](#compare-voices).
 
@@ -10,7 +10,7 @@ To try an online voice, open **Voice and speed → Speech engine**. Each remote 
 
 ## Get the files
 
-If you have the release files, follow the [installation or update instructions](docs/RELEASE.md#install-or-update-one-copy). An update keeps compatible settings, including an engine you enabled in 0.5. If you use OpenAI, restart the helper with the new version and pair it again.
+If you have the release files, follow the [installation or update instructions](docs/RELEASE.md#install-or-update-one-copy). An update keeps compatible settings, including an engine you enabled earlier. If you used the 0.6 helper, stop it with **Ctrl+C**. Use the 0.7 helper and pair again.
 
 To build from source, install Node.js 24 and npm. Keep a copy of the previous release outside `dist/`. Each build replaces that folder.
 
@@ -73,7 +73,9 @@ Open a speaker panel and expand **Voice and speed**. Each engine has its own voi
 | --- | --- | --- |
 | **Local · on this device** | An installed English voice | The device |
 | **Remote · browser voices** | An English online voice that the browser lists | The selected voice provider |
-| **OpenAI · your API key** | Firefox or Chromium extension, Node.js 24 or later, and an OpenAI API account with billing and model access | A helper on your computer sends the speech text to OpenAI |
+| **Google Cloud TTS** | A Cloud project with Text-to-Speech enabled and an OAuth access token | Google Cloud via the helper |
+| **Microsoft Azure Speech** | A Speech resource key and its region ID | Microsoft Azure via the helper |
+| **OpenAI · your API key** | An OpenAI API key with billing and model access | OpenAI via the helper |
 
 The Firefox extension needs Firefox 140 or later on desktop for remote speech. Allow **Website content** when Firefox asks. This permission covers the text you choose to play. You can decline and keep using Local.
 
@@ -85,21 +87,38 @@ The Firefox extension needs Firefox 140 or later on desktop for remote speech. A
 
 If a specific remote voice disappears, select another voice or Local. Pronuntia will not substitute a different remote provider for that voice.
 
-#### OpenAI
+#### Google Cloud TTS, Microsoft Azure Speech, and OpenAI
 
-The voice is AI-generated. **Each request can incur an API charge**, including a preview, repeat, practice word, or retry. Pairing alone makes no OpenAI request.
+Use a Firefox or Chromium extension and Node.js 24 or later. These services generate speech with AI. **Each playback can incur an API charge**, including a preview, comparison, practice word, or retry. Local and browser voices need no helper.
 
-1. In a terminal, run `node pronuntia-openai.mjs` in the release folder. For a source build, run `npm run openai` in the project folder. The helper stops if you redirect its output.
-2. Enter your [OpenAI API key](https://platform.openai.com/api-keys) at the hidden prompt. If you set `OPENAI_API_KEY`, the helper uses that value. Keep the terminal open. Keep the key out of browser fields, chat, and project files.
-3. On iNaturalist, select **OpenAI · your API key** and then **OpenAI setup**.
-4. In the extension tab, enter only the 24-character **pairing code** from the terminal. Select **Pair and use OpenAI**. Wait for confirmation.
-5. Return to iNaturalist. Select an **OpenAI voice** such as Marin or Cedar. Select **Replay**.
+1. Choose the providers you want to enable. Start **one** helper in an interactive terminal. For Google and Azure together, run `node pronuntia-speech.mjs google azure` in the release folder or `npm run speech -- google azure` from source. Omit a provider you do not use. Add `openai` to enable all three.
+2. Enter the credentials for each provider in the terminal. The helper hides keys and tokens. Leave the terminal open. Do not redirect its output.
+3. In **Voice and speed → Speech engine**, choose the service and select its setup button. Check **Cloud provider** in the extension tab.
+4. Paste only the **24-character pairing code** from the terminal. Select **Pair and use** for that provider. Allow **Website content** if Firefox asks.
+5. Select **Check helper** to verify the local pairing. **Check provider** contacts the selected service to check the voice. Neither check sends a name or requests speech. A successful check cannot confirm playback or your remaining credit.
+6. Return to iNaturalist. Choose a voice. Select **Replay** to hear the name or **Preview voice** for “California poppy.”
 
-The helper uses [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). Press **Ctrl+C** in the terminal to stop it. The [live checks for this preview](docs/TESTED.md) returned no audio. Real provider playback remains unverified.
+The helper accepts one of each provider name. The extension uses one provider at a time. Pair again after you switch providers, reload the extension, or restart the browser or helper. Use the same code while the same helper runs. Press **Ctrl+C** to stop it.
+
+##### Google Cloud TTS
+
+[Enable Cloud Text-to-Speech and billing](https://docs.cloud.google.com/text-to-speech/docs/get-started) for your project. Use the project ID and a [Google OAuth access token](https://docs.cloud.google.com/text-to-speech/docs/authentication). If you already use an authenticated Google Cloud CLI, replace `your-project-id` and run this in the source folder.
+
+```sh
+GOOGLE_CLOUD_PROJECT="your-project-id" GOOGLE_ACCESS_TOKEN="$(gcloud auth print-access-token)" npm run speech -- google
+```
+
+The helper does not renew the token. When it expires, stop the helper, run the command again and pair with the new code. The extension offers [Chirp 3 HD](https://docs.cloud.google.com/text-to-speech/docs/chirp3-hd) voices Kore, Charon, Puck and Aoede.
+
+##### Microsoft Azure Speech
+
+Run `npm run speech -- azure`. Enter the [region ID](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/regions) of your public Azure Speech resource, such as `westus2`, then its [resource key](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-text-to-speech). The helper also accepts `AZURE_SPEECH_REGION` and `AZURE_SPEECH_KEY`. Choose Jenny, Guy, Aria or Davis. **Check provider** checks the voice list in that region.
+
+##### OpenAI
+
+Run `npm run speech -- openai` or `npm run openai`. Enter your [OpenAI API key](https://platform.openai.com/api-keys) at the hidden prompt or use an existing `OPENAI_API_KEY`. The helper uses [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). See the [test log](docs/TESTED.md) for the limits of the provider tests.
 
 **Reuse OpenAI audio** is off by default. Enable it to replay the same text with the same voice and speed from memory. **Cached** means the extension used a saved clip and made no new API request. A different speed, a new pairing, or an expired clip can cause a new charge. See [limits and clearing](PRIVACY.md#optional-openai-audio-reuse).
-
-Pair again after a browser or helper restart, an extension reload, or a switch away from OpenAI. If setup fails, check the engine in your other tabs. To try again, use the code in the open terminal.
 
 **Local · on this device** turns off remote speech. **Reset** also clears saved voice choices and restores Normal speed. Firefox can retain the optional permission. You can revoke it separately in `about:addons`.
 
@@ -116,7 +135,7 @@ If your local voice disappears, the panel shows a warning. **Retry** uses Automa
 
 The extensions save each setting on this device. If you click before settings load, Local finishes that request. The next request uses your saved engine. If a save fails, check your settings after a reload. A failed remote opt-in cannot start remote playback.
 
-The userscript supports Local and remote browser voices. It keeps settings in memory. If you go Back to a cached page, the settings return. Reload the page to clear them. OpenAI requires the private extension page and background script.
+The userscript supports Local and remote browser voices. It keeps settings in memory. If you go Back to a cached page, the settings return. Reload the page to clear them. Google Cloud TTS, Azure Speech and OpenAI require the extension.
 
 ### Compare voices
 
@@ -127,11 +146,11 @@ The userscript supports Local and remote browser voices. It keeps settings in me
 
 Each result shows the engine, voice, requested rate, and start delay. The panel keeps the last six completed plays per name on this page. **Clear results** removes all comparisons. **Replay** always plays the name from iNaturalist. Each remote sample uses your selected provider and can incur a charge.
 
-**Start** measures the delay from the playback request to the engine's start signal. For OpenAI, the extension buffers the whole clip before it starts playback. **First audio** measures the time from the helper's connection attempt to the first audio chunk. Neither measurement includes the time for sound to reach your ears.
+**Start** measures the delay from the playback request to the engine's start signal. For all three cloud services, the extension buffers the whole clip before it starts playback. For OpenAI, **First audio** measures the time from the helper's connection attempt to the first audio chunk. Neither measurement includes the time for sound to reach your ears.
 
 ### If you hear a click at the end
 
-Pronuntia uses 80% volume for speech and leaves your device volume unchanged. The browser controls how local and remote browser speech ends. For OpenAI audio, Pronuntia fades in for up to 5 ms and out for up to 25 ms. It allows 40 ms of silence before it closes the audio output.
+Pronuntia uses 80% volume for speech and leaves your device volume unchanged. The browser controls how local and remote browser speech ends. For audio from the helper, Pronuntia fades in for up to 5 ms and out for up to 25 ms. It allows 40 ms of silence before it closes the audio output.
 
 If a click remains in Firefox on macOS, compare **Preview voice** with **Replay**. A click after both can match [a macOS speech issue that Mozilla tracks](https://bugzilla.mozilla.org/show_bug.cgi?id=2057741). The click can persist at a lower speech volume.
 
@@ -139,8 +158,8 @@ If a click remains in Firefox on macOS, compare **Preview voice** with **Replay*
 
 - If the panel shows **Waiting for voices**, leave it open. **Retry** becomes available when the browser reports voices or after seven seconds.
 - If the browser has no local English voice, install or enable one on your device.
-- If OpenAI is disconnected, open **OpenAI setup → Check helper**. This checks only the local pairing. It sends no text to OpenAI. See [developer diagnostics](CONTRIBUTING.md#check-an-openai-session) to test the connection to OpenAI.
-- For a provider error, follow the message before trying again. **Retry** repeats the failed text and speed with the selected voice. If playback starts and stalls for 90 seconds, the panel offers Retry. Pronuntia never retries an OpenAI request automatically.
+- If a cloud engine is disconnected, open its setup tab. Check the provider, helper version and pairing code. Run **Check helper**, then **Check provider**. See [developer diagnostics](CONTRIBUTING.md#check-a-provider-connection) for terminal checks.
+- For a provider error, follow the message before trying again. **Retry** repeats the failed text and speed with the selected voice. If playback starts and stalls for 90 seconds, the panel offers Retry. Pronuntia never retries a cloud request automatically.
 
 The [privacy notice](PRIVACY.md) explains voice selection, page access, and cancellation.
 
