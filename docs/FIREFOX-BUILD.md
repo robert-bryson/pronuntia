@@ -10,6 +10,6 @@ Use Node.js 24 and npm on macOS or Linux. The build uses TypeScript directly. Th
 
 The build validates the pronunciation catalog, compiles reviewed readings, and bundles the content script, background script, and options page with esbuild. It generates the manifest and includes only verified recordings. The archive excludes drafts, editorial notes, listening trials, and development tests.
 
-The extension runs locally by default. The optional speech helper for Google, Azure and OpenAI runs as a separate Node.js process. It is outside the XPI and this source archive. You do not need a helper or a key to rebuild the extension. The extension restricts its WebSocket connection to `ws://127.0.0.1:39761/speech`. See `PRIVACY.md` for details.
+The extension runs locally by default. The optional terminal helper and Mac companion are separate programs. Both stay outside the XPI and this source archive. You can rebuild the extension without either program or any keys. The Mac option requests native messaging only when the user selects it. The Firefox background script can then connect to `org.pronuntia.speech`. The extension restricts its WebSocket connection to `ws://127.0.0.1:39761/speech`. See `PRIVACY.md` for details.
 
 The unsigned XPI is a ZIP archive with the manifest at its root. Compare the extracted file contents. Mozilla adds signature files during signing.

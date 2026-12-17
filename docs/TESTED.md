@@ -1,5 +1,21 @@
 # Pronuntia test log
 
+## 0.8.0 local preview
+
+December 16, 2026. The test Mac used Apple silicon and Node.js 24.22.3. Provider tests used synthetic credentials and responses. No test used a real speech account or the user's Keychain.
+
+| Check | Result |
+| --- | --- |
+| Generated Firefox scripts | The in-app browser ran the content, setup and background scripts on a local California poppy page. Simulated Firefox APIs selected Local first. Opt-in requested native messaging and Website content. The local check sent no voice. The separate provider check requested Marin without a name. A test tone completed at 0.90× and 0.62×. Preview and Compare finished. Reset restored Local. Replay made no companion request. Escape returned focus to the speaker. |
+| Swift host | A test executable communicated over standard input and output. It rejected the wrong extension ID and returned all 960,000 bytes of a 20-second synthetic clip. Closing the port ended a pending request. Separate tests rejected invalid frames, bad audio and responses from another request. |
+| Credentials and providers | A memory vault simulated missing, changed and removed accounts. Tests covered Google sign-in state, PKCE, token rotation, revoked grants and concurrent renewal. Both provider implementations used shared fixtures for Azure, Google and OpenAI. |
+| Installation | A temporary registration handled spaces, updates, moves, repair and removal. It rejected unrelated files, symlinks and a direct launch. The extracted arm64 app passed strict signature verification. It used an ad hoc signature. |
+| Privacy and migration | Tests covered 0.7 session pairings, explicit native selection, storage errors, permission changes and Reset during setup. A credential change blocked a cached replay. Both the saved 0.7.0 helper and the new helper paired, checked voices and returned simulated Google and Azure clips. |
+| Build | Validation, TypeScript, 279 Node tests, the Swift suite and the listening build passed. Firefox lint reported zero errors, warnings and notices. The source rebuild matched the unsigned XPI. Release, signing and Mac checksums passed. Both npm audits reported zero vulnerabilities. |
+| Installed browsers | Blocked locally. A fresh headless Firefox exited before navigation. The isolated web-ext test could not connect. Playwright Firefox and Chromium exited with `SIGABRT` before any of the five cases reached a page. The browser and native host checks remain enabled in CI. |
+
+The tests did not verify a signed Firefox parent starting the host, real Keychain access, the SwiftUI window, live Google authorization, provider audio or signed upgrades. No extension was installed in the user's profile. Repeat the [release checks](#checks-before-a-public-release) before distribution.
+
 ## 0.7.0 local preview
 
 December 16, 2026. Tests used macOS on Apple silicon, Node.js 24.22.3, and npm 11.21.3. All provider tests used synthetic credentials and simulated responses. No test contacted a speech service.
@@ -168,10 +184,11 @@ Run `npm run test:coverage` to repeat the Node tests with coverage. The 0.4.x ru
 | 0.5.1 | 223 | 100.00% | 100.00% | 100.00% |
 | 0.6.0 | 238 | 100.00% | 100.00% | 100.00% |
 | 0.7.0 | 261 | 100.00% | 100.00% | 100.00% |
+| 0.8.0 | 279 | 100.00% | 100.00% | 100.00% |
 
 Node measures TypeScript modules that the tests import directly from `src/` and `scripts/`. Since 0.5.0, the report also includes imported helper modules. These moved from `tools/openai/` to `tools/speech/` in 0.7.0. The set of measured files differs by version.
 
-Node does not attribute the bundled UI, observer, and startup code to their original files. The report also excludes the listening tool UI and separate build commands. These percentages apply only to the measured modules.
+Node does not attribute the bundled UI, observer, and startup code to their original files. The report also excludes Swift, the listening tool UI and separate build commands. These percentages apply only to the measured modules.
 
 ## Performance method
 
@@ -228,8 +245,10 @@ The in-app desktop browser tested the 320 px layout, changed labels, back naviga
 12. Check delayed voices, missing voices, and Retry. Compare two local voices with Normal, Slow, and Custom. Listen for clicks and missing syllables.
 13. Check each optional engine with test data. Test consent, cancellation, permission revocation, and Reset. Verify a missing helper cannot trigger a different provider. Check each saved voice after switching engines.
 14. Check that reuse starts off. Enable it with simulated OpenAI audio. Repeat an identical sample, then change the rate. Only the identical request should show **Cached**. Check private tabs and a change in another tab.
-15. Restore the previous release. Verify that it works.
-16. Record each browser, operating system, and result.
+15. On a clean Mac, run the synthetic Firefox test. Start with the companion window and Terminal closed. Check that Local launches no host. Check the two Firefox grants separately. Test a missing app, a locked keychain and a replaced credential.
+16. With approval, check real provider access in an isolated account. Test the signed extension and notarized app across restarts and an update. Check simultaneous requests, Escape, registration repair, deletion and uninstall.
+17. Restore the previous release. Pair its terminal helper again. Verify that the Mac app cannot select a cloud engine by itself.
+18. Record each browser, operating system, and result.
 
 Edge, Identify, alternate Explore layouts, localized pages, and Firefox for Android still need separate checks. This preview has no signed store build.
 

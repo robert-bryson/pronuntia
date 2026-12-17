@@ -1,17 +1,17 @@
 # Pronuntia implementation roadmap
 
-**0.7.0 is a local preview.** The [release notes](RELEASE.md) describe Google Cloud TTS, Microsoft Azure Speech, and connection checks. The [engineering review](REVIEW.md) covers the earlier consent and playback fixes. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
+**0.8.0 is a local preview.** The [release notes](RELEASE.md) describe the optional Firefox companion for macOS. The [engineering review](REVIEW.md) covers the earlier consent and playback fixes. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
 
 ### Progress on December 16, 2026
 
 | Work | Status | Next check |
 | --- | --- | --- |
-| A. Desktop verification | The [test log](TESTED.md) covers the 0.4.0 installations, 0.4.2 List layout, 0.5.0 Firefox test on California poppy, and local tests for 0.6.0 and 0.7.0. | Run Playwright on a host that can start both browsers. Test 0.7.0 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
+| A. Desktop verification | The [test log](TESTED.md) covers the 0.4.0 installations, 0.4.2 List layout, 0.5.0 Firefox test on California poppy, and local tests through 0.8.0. | Run Playwright on a host that can start both browsers. Test 0.8.0 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
 | B. Reviewed readings | The [listening tool](../CONTRIBUTING.md#compare-two-pronunciations) covers all ten names. Tests exercise reviewed variants in all three builds. | Compare California poppy with a reference on two systems. Keep each proposal out of releases until a reviewer approves it. |
 | C. Recordings | A synthetic WAV exercises validation, packaging, playback fallback, and rollback. | Obtain permission and review the first real clip. Check the installed extensions on the live site. |
 | D. Voice and speed | Implemented and tested. Extensions save local choices. The userscript keeps them for one page. | Retest on a second operating system. |
 | Optional remote speech | The simulated provider and local pairing tests passed. Two live OpenAI checks returned no audio. | Run [connection checks](../CONTRIBUTING.md#check-a-provider-connection). Verify audio, latency, and costs with permission before distribution. |
-| Firefox on macOS | [0.8.0 plan](PLAN-0.8.0.md) for an optional companion and Keychain storage. | Prove that Firefox can play a full-length test clip with Terminal and the companion window closed. |
+| Firefox on macOS | The [0.8.0 companion](PLAN-0.8.0.md) builds locally. The Swift test host returned a full clip through pipes. | Verify a real Firefox launch, Keychain access and a signed restart with Terminal and the app window closed. |
 | Speech quality | Two installed voices completed California poppy. The comparison panel covers ten names. | Repeat in installed browsers on two systems. Compare audible endings, stress, and start delay. |
 | Firefox signing | [Local preparation](../CONTRIBUTING.md#prepare-firefox-signing-files-locally) produces verified source and unsigned archives. | Get approval before external submission. |
 | E. Distribution | The release workflow checks the new build against the verified checksum list. Test results and open checks are documented. | Finish the release checks before creating a remote, pushing a tag, or publishing. |

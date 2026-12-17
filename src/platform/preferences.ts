@@ -43,8 +43,9 @@ export const engineKey = key('engine')
 export const reuseKey = key('reuseAudio')
 // A fresh choice also identifies Reset while Local is already selected.
 export const choiceKey = 'pronuntia.v1.choice'
+export const nativeKey = 'pronuntia.v1.companion'
 export function engineChoice(engine: Engine, id = crypto.randomUUID()) {
-  return { [engineKey]: engine, [choiceKey]: id }
+  return { [engineKey]: engine, [choiceKey]: id, [nativeKey]: null }
 }
 
 function decode(value: unknown, fromLegacy = false): Preferences | undefined {

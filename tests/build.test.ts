@@ -33,6 +33,7 @@ test('Firefox keeps the Gecko ID and makes website content permission optional',
   const firefox = JSON.parse(read('firefox/manifest.json'))
   assert.deepEqual(firefox, {
     ...chromium,
+    optional_permissions: ['nativeMessaging'],
     background: { scripts: ['background.js'] },
     options_ui: { page: 'consent.html', open_in_tab: true },
     browser_specific_settings: {

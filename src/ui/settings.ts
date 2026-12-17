@@ -155,9 +155,9 @@ export function createSettings(settings: Settings, preview: (event: MouseEvent) 
     allow.textContent = service ? service.name + ' setup' :
       remoteAccess?.firefox ? 'Continue in Firefox' : 'Allow remote voices'
     explanation.textContent = service
-      ? service === cloud ? 'Open setup to check the connection or pair a new helper.'
+      ? service === cloud ? 'Open setup to check or change the connection.'
         : service.name + ' receives the text you play and generates AI speech. API charges may apply. ' +
-          engineNames[current.engine] + ' stays active until you pair the helper.'
+          engineNames[current.engine] + ' stays active until you finish setup.'
       : !list.hasRemote ? 'This browser lists no remote English voices. Your current engine stays on.'
         : 'Your browser sends each name, practice word or preview to its speech provider. Your current engine stays on until you allow this.'
     const title = remote ? 'Remote English voice' : 'Local English voice'

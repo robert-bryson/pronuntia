@@ -2,7 +2,7 @@ import { validIPA, validSpeechText } from '../core/resolve.ts'
 import type { ProviderError } from './errors.ts'
 import { validRate } from './rate.ts'
 
-// The extension can request speech only from the user's paired loopback helper.
+// The manual connection uses the paired loopback helper. Native messaging uses no relay port.
 export const relayPort = 39761
 export const sampleRate = 24000
 export const maxBytes = sampleRate * 2 * 20

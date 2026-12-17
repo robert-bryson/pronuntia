@@ -109,7 +109,7 @@ Test 0.50×, 0.62×, 0.90×, and 1.50× with **Compare voices**. Change the rate
 
 ### Test remote speech without a paid request
 
-Run `node --test tests/audio.test.ts tests/preferences.test.ts tests/extension.test.ts tests/openai.test.ts tests/cloud.test.ts tests/build.test.ts`. The tests use synthetic voices, a loopback server, and simulated responses from Google, Azure and OpenAI. They need no provider accounts. Run `npm run test:browser` for the browser consent and Reset check.
+Run `node --test tests/audio.test.ts tests/preferences.test.ts tests/extension.test.ts tests/openai.test.ts tests/cloud.test.ts tests/native.test.ts tests/contract.test.ts tests/build.test.ts`. The tests use synthetic voices, a loopback server, and simulated responses from Google, Azure and OpenAI. They need no provider accounts. Run `npm run test:browser` for the browser consent and Reset check.
 
 - Test a clean install and an upgrade. Local must work without the helper. A missing local voice must never enable a remote engine.
 - Check a browser with no remote voices. Check consent, cancellation, and voice loss with simulated remote voices. Verify that page-generated events cannot grant consent or start a remote request.
@@ -120,9 +120,20 @@ Run `node --test tests/audio.test.ts tests/preferences.test.ts tests/extension.t
 - Keep the standalone helper outside both extensions, the userscript, and Firefox signing files. Run `node pronuntia-speech.mjs google azure` in a terminal in a clean folder. Check that it starts without project dependencies. Redirected output must stop the helper before it shows a code.
 - Test audio reuse with simulated clips. Vary text, voice, rate, pairing, permission, and private browsing status. Disable reuse during a pending check. The old request must never refill the cache. Test the 12-clip, 4 MiB, and 10-minute limits.
 
+### Test the Mac companion
+
+Use a Mac with the Xcode Command Line Tools and Node.js 24. The build targets macOS 13 and the architecture of the Node process. Run the browser build first. It replaces `dist/`.
+
+1. Run `npm run test:mac`. Swift tests use temporary folders, a memory vault and simulated responses. A separate host runs over real pipes. It has no Keychain or speech client. Keep the [shared provider fixtures](fixtures/provider-contract.json) in step with both implementations.
+2. Run `npm run test:mac:firefox` on an isolated Mac with stable Firefox in Applications. The test starts a fresh headless profile with a test extension. It creates only `org.pronuntia.fixture.json` under the user's Mozilla native host folder. It refuses to overwrite an existing file and removes its own unchanged file on exit. The host checks its signed Firefox parent. A local server receives a pass or failure code. No account or provider is involved.
+3. Run `npm run package:mac`. Check `dist/macos/SHA256SUMS` from its folder. Extract the ZIP and run `codesign --verify --strict "Pronuntia Companion.app"`. The package command checks that a direct host launch with an unregistered manifest fails.
+4. Follow the [release checks](docs/TESTED.md#checks-before-a-public-release) on an isolated Mac. Use test accounts only with approval. Check locked Keychain access, credential changes, simultaneous Google requests, registration repair and removal. Close Terminal and the app before checking playback.
+
+The default signature is ad hoc and the build stays local. Distribution requires a stable Developer ID Application identity. With approval, set `PRONUNTIA_SIGNING_IDENTITY` to that identity for the package command. Verify the timestamp and hardened runtime. Obtain approval before [submitting to Apple for notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). Staple and validate the ticket on the app, then recreate the ZIP and its checksum. Verify the extracted app on another Mac before publication. Do not distribute the test host.
+
 ### Check a provider connection
 
-First test **Check helper** in the extension. It checks pairing without using the network outside your computer. **Check provider** then tests your saved voice with the service.
+First use **Check companion** or **Check helper** in the extension. Both run locally. **Check provider** then tests your saved voice with the service.
 
 For an independent check from the source folder, run `npm run check:connection -- google`, `npm run check:connection -- azure`, or `npm run check:connection -- openai`. Use an interactive terminal. Enter the [credentials for that service](README.md#choose-a-speech-engine). This check uses the default voice for that provider. It writes a report under `local/connection-check-*/report.json`. A `ready` result verifies a voice listing or a session. Speech generation and billing remain untested. Run these checks only when you want to contact the service.
 
@@ -138,7 +149,7 @@ The speech report includes elapsed time and, when available, time to the first a
 
 ## Prepare a release
 
-1. Keep the Gecko ID `{67bd5ebf-5943-4784-84fe-b77d8578a0ab}` stable in the [build script](scripts/artifacts.ts).
+1. Keep the Gecko ID `{67bd5ebf-5943-4784-84fe-b77d8578a0ab}` stable in the [shared identifiers](src/extension/identity.ts).
 2. Check the [Firefox declaration](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings) and [privacy notice](PRIVACY.md) if page data use changes.
 3. Keep the previous release outside `dist/`.
 4. Run the checks in a clean checkout. Packaging runs `web-ext lint` and fails on warnings.

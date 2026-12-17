@@ -12,6 +12,25 @@ permissions:
   contents: read
 
 jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run test:mac
+      - name: Ensure stable Firefox is installed
+        run: test -x /Applications/Firefox.app/Contents/MacOS/firefox || brew install --cask firefox
+      - run: npm run test:mac:firefox
+      - run: npm run package:mac
+      - run: shasum -a 256 -c SHA256SUMS
+        working-directory: dist/macos
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15

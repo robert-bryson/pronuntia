@@ -4,13 +4,14 @@ import pkg from '../package.json' with { type: 'json' }
 import type { compile } from './catalog.ts'
 import type { Catalog } from '../src/core/resolve.ts'
 import { relayPort } from '../src/audio/cloud.ts'
+import { identity } from '../src/extension/identity.ts'
 
 const matches = ['https://www.inaturalist.org/*', 'https://inaturalist.org/*']
 const name = 'Pronuntia'
 export const userscriptFile = pkg.name + '.user.js'
 // This ID identifies the same add-on across builds and future signed releases.
 const gecko = {
-  id: '{67bd5ebf-5943-4784-84fe-b77d8578a0ab}',
+  id: identity.extension,
   data_collection_permissions: { required: ['none'], optional: ['websiteContent'] }
 }
 
@@ -62,6 +63,7 @@ export async function artifacts(data: ReturnType<typeof compile>) {
     chromium: { ...withOptions, background: { service_worker: 'background.js' } },
     firefox: {
       ...withOptions, browser_specific_settings: { gecko },
+      optional_permissions: ['nativeMessaging'],
       background: { scripts: ['background.js'] }
     }
   }

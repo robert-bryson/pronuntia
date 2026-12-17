@@ -1,0 +1,67 @@
+{
+  "pcm": "AAAAMAAYAAw=",
+  "google": {
+    "request": {
+      "voice": "en-US-Chirp3-HD-Kore",
+      "text": "Eschscholzia californica",
+      "rate": 0.72
+    },
+    "endpoint": "https://texttospeech.googleapis.com/v1/text:synthesize",
+    "response": {
+      "audioContent": "UklGRiwAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQgAAAAAAAAwABgADA=="
+    }
+  },
+  "azure": {
+    "request": {
+      "voice": "en-US-JennyNeural",
+      "text": "Eschscholzia californica",
+      "rate": 0.72
+    },
+    "endpoint": "https://westus2.tts.speech.microsoft.com/cognitiveservices/v1",
+    "response": "AAAAMAAYAAw="
+  },
+  "openai": {
+    "request": {
+      "voice": "marin",
+      "text": "Eschscholzia californica",
+      "rate": 0.72
+    },
+    "endpoint": "wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1-mini",
+    "response": [
+      {
+        "type": "session.created"
+      },
+      {
+        "type": "session.updated"
+      },
+      {
+        "type": "response.output_audio.delta",
+        "delta": "AAAAMAAYAAw="
+      },
+      {
+        "type": "response.done",
+        "response": {
+          "status": "completed"
+        }
+      }
+    ]
+  },
+  "errors": [
+    {
+      "status": 401,
+      "expected": "auth"
+    },
+    {
+      "status": 403,
+      "expected": "access"
+    },
+    {
+      "status": 429,
+      "expected": "busy"
+    },
+    {
+      "status": 500,
+      "expected": "service"
+    }
+  ]
+}

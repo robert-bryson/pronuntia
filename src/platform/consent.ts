@@ -1,4 +1,5 @@
-import { choiceKey, engineChoice, engineKey, reuseKey, type Engine, type StorageArea } from './preferences.ts'
+import { choiceKey, engineChoice, engineKey, nativeKey, reuseKey, type Engine, type StorageArea } from './preferences.ts'
+import { validRevision } from '../extension/native.ts'
 import { isProvider, type Provider } from '../audio/cloud.ts'
 
 export type ConsentStorage = {
@@ -8,14 +9,17 @@ export type ConsentStorage = {
 
 const pairingKey = 'pronuntia.pairing'
 type Pairing = { id: string; code: string; provider: Provider }
-type Choice = { engine: unknown; id: unknown; reuse: boolean }
+type Native = { id: string; provider: Provider; revision: string }
+type Choice = { engine: unknown; id: unknown; reuse: boolean; native?: Partial<Native> }
+export type Connection = ({ mode: 'native' } & Native | { mode: 'manual' } & Pairing) & { reuse: boolean }
 
 // The selection ID is public. Only privileged extension contexts can read
 // the matching secret. A partial write can never activate a new pairing.
 export function consentStore({ local, session }: ConsentStorage) {
   async function selection(): Promise<Choice> {
-    const raw = await local.get([engineKey, choiceKey, reuseKey])
-    return { engine: raw[engineKey], id: raw[choiceKey], reuse: raw[reuseKey] === true }
+    const raw = await local.get([engineKey, choiceKey, reuseKey, nativeKey])
+    return { engine: raw[engineKey], id: raw[choiceKey], reuse: raw[reuseKey] === true,
+      native: raw[nativeKey] as Partial<Native> | undefined }
   }
 
   async function pairing() {
@@ -25,9 +29,36 @@ export function consentStore({ local, session }: ConsentStorage) {
     }
   }
 
+  async function activeConnection(): Promise<Connection | undefined> {
+    const { engine, id, reuse, native } = await selection()
+    if (!isProvider(engine) || typeof id !== 'string') return
+    if (native != null) {
+      if (native.provider === engine && native.id === id && validRevision(native.revision)) {
+        return { mode: 'native', id, provider: engine, revision: native.revision, reuse }
+      }
+      return
+    }
+    const token = await pairing()
+    if (token?.provider === engine && token.id === id) return { mode: 'manual', ...token, reuse }
+  }
+
   async function activePairing() {
-    const [choice, token] = await Promise.all([selection(), pairing()])
-    if (token && token.provider === choice.engine && token.id === choice.id) return { ...token, reuse: choice.reuse }
+    const value = await activeConnection()
+    if (value?.mode === 'manual') return value
+  }
+
+  async function commitNative(previous: Choice, provider: Provider, revision: string) {
+    if (!validRevision(revision)) return false
+    const before = await selection()
+    if (previous.id !== before.id || previous.engine !== before.engine) return false
+    const id = crypto.randomUUID()
+    await local.set({ ...engineChoice(provider, id), [nativeKey]: { provider, revision, id } })
+    // A change in another tab may already have installed a newer session.
+    // Storage failures here cannot reactivate the old, unmatched pairing.
+    if (previous.id !== undefined && (await pairing().catch(() => undefined))?.id === previous.id) {
+      await forget().catch(() => {})
+    }
+    return (await selection()).id === id
   }
 
   async function forget() {
@@ -81,5 +112,5 @@ export function consentStore({ local, session }: ConsentStorage) {
       }
     })
   }
-  return { selection, activePairing, useLocal, commit, onPairingChange }
+  return { selection, activePairing, activeConnection, useLocal, commit, commitNative, onPairingChange }
 }

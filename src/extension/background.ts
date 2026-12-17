@@ -1,6 +1,7 @@
-import { isProvider, validRequest, type Provider, type Reply } from '../audio/cloud.ts'
+import { isProvider, providers, validRequest, type Provider, type Reply } from '../audio/cloud.ts'
 import { api, consent, firefox, permission } from './api.ts'
-import { relay } from './relay.ts'
+import { authorized, exchange, inspectionPort, probe, type Inspection } from './connection.ts'
+import { readPreferences } from '../platform/preferences.ts'
 import { speechCache } from './cache.ts'
 
 const { runtime } = api
@@ -36,36 +37,55 @@ if (firefox) api.permissions.onRemoved.addListener(changes => {
     stopAll()
     cache.clear()
     void consent.useLocal().catch(() => {})
+  } else if (changes.permissions?.includes('nativeMessaging')) {
+    stopAll()
+    cache.clear()
+    void consent.selection().then(choice => choice.native && consent.useLocal()).catch(() => {})
   }
 })
+
+async function inspect(input: unknown, signal: AbortSignal): Promise<Inspection> {
+  const { provider, action } = (input ?? {}) as Record<string, unknown>
+  if (!isProvider(provider)) return { error: 'setup' }
+  if (action === 'status') return probe(provider, signal)
+  const current = await consent.activeConnection()
+  const settings = await readPreferences(api.storage.local)
+  if (action !== 'check' || current?.mode !== 'native' || current.provider !== provider ||
+      settings?.engine !== provider || !await authorized(current)) return { error: 'consent' }
+  const voice = settings[providers[provider].field]
+  const result = await exchange(current, { action, voice }, signal)
+  return await authorized(current) ? result : { error: 'consent' }
+}
 
 async function generate(provider: Provider, input: unknown, signal: AbortSignal, regularTab: boolean): Promise<Reply> {
   if (!validRequest(input, provider)) return { error: 'provider' }
   const generation = cache.generation
-  const pairing = await consent.activePairing()
+  const pairing = await consent.activeConnection()
   if (pairing?.provider !== provider) return { error: 'setup' }
-  if (!await permission() || signal.aborted) return { error: 'consent' }
+  if (!await permission(pairing.mode === 'native') || signal.aborted) return { error: 'consent' }
   const { text, voice, rate, ipa } = input
   // Both the tab and storage must opt in. A concurrent edit invalidates either decision.
   const reuse = provider === 'openai' && regularTab && pairing.reuse && 'reuseAudio' in input && input.reuseAudio === true
-  const entry = reuse && generation === cache.generation ? cache.lookup(pairing.id, input) : undefined
-  if (entry?.cached) return entry
-  const reply = await relay(pairing.code, provider, {
-    request: { text, voice, rate, ...(ipa && { ipa }) }, signal,
-    authorized: async () => {
-      const active = await consent.activePairing()
-      return active?.id === pairing.id && active.provider === provider && await permission()
-    }
-  })
-  if (reply === 'paired' || 'ready' in reply) return { error: 'setup' }
-  if (entry && 'pcm' in reply && !signal.aborted) entry.remember(reply.pcm)
+  const key = [pairing.mode, pairing.id, pairing.mode === 'native' ? pairing.revision : ''].join('/')
+  const entry = reuse && generation === cache.generation ? cache.lookup(key, input) : undefined
+  const reply = await exchange(pairing, { text, voice, rate, ...(ipa && { ipa }) }, signal,
+    () => entry?.cached && generation === cache.generation ? entry : undefined)
+  if ('ready' in reply) return { error: 'setup' }
+  if (pairing.mode === 'native') {
+    if ('error' in reply) cache.clear()
+    if (!await authorized(pairing)) return { error: 'consent' }
+  }
+  if (entry?.remember && 'pcm' in reply && !signal.aborted) entry.remember(reply.pcm)
   return reply
 }
 
 // One cancellable connection per gesture. Closing a panel also stops the helper.
 runtime.onConnect.addListener(port => {
   const provider = port.name.startsWith('pronuntia:') && port.name.slice('pronuntia:'.length)
-  if (!isProvider(provider) || !validSender(port.sender)) return port.disconnect()
+  const options = firefox && port.name === inspectionPort && port.sender?.id === runtime.id &&
+    (port.sender.frameId === undefined || port.sender.frameId === 0) &&
+    port.sender.url?.split('#')[0] === runtime.getURL('consent.html')
+  if (!options && (!isProvider(provider) || !validSender(port.sender))) return port.disconnect()
   const stop = new AbortController()
   let connected = true
   port.onDisconnect.addListener(() => { connected = false; stop.abort() })
@@ -74,7 +94,9 @@ runtime.onConnect.addListener(port => {
     if (used) return
     used = true
     active.add(stop)
-    void generate(provider, message, stop.signal, port.sender?.tab?.incognito === false)
+    const work = options ? inspect(message, stop.signal) :
+      generate(provider as Provider, message, stop.signal, port.sender?.tab?.incognito === false)
+    void work
       .catch(() => ({ error: 'setup' }))
       .then(result => { if (connected) port.postMessage(stop.signal.aborted ? { error: 'consent' } : result) })
       .catch(() => stop.abort())

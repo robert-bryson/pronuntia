@@ -25,7 +25,7 @@ function hook<T>() {
 function fixture(socket?: typeof WebSocket, target: Browser = 'firefox') {
   const onMessage = hook<Parameters<ExtensionAPI['runtime']['onMessage']['addListener']>[0]>()
   const onConnect = hook<(port: SpeechChannel) => void>()
-  const onRemoved = hook<(change: { data_collection?: string[] }) => void>()
+  const onRemoved = hook<(change: { data_collection?: string[]; permissions?: string[] }) => void>()
   const onChanged = hook<(change: Record<string, unknown>) => void>()
   const saved: Record<string, unknown> = {}
   const session: Record<string, unknown> = {}
@@ -65,7 +65,7 @@ function fixture(socket?: typeof WebSocket, target: Browser = 'firefox') {
   }
   const host = target === 'firefox' ? { browser } : { chrome: browser }
   runInNewContext(read('background.js', target), {
-    ...host, AbortController, WebSocket: socket ?? UnexpectedSocket, crypto, TextEncoder, setTimeout, clearTimeout, atob
+    ...host, AbortController, WebSocket: socket ?? UnexpectedSocket, crypto, TextEncoder, setTimeout, clearTimeout, atob, btoa
   })
   async function send(input: unknown, from = sender) {
     const replies: string[] = []
@@ -282,10 +282,11 @@ test('OpenAI reuse needs opt-in, the same text, rate, voice, session and current
   assert.equal((await play()).error, 'setup')
 })
 
-async function pairing(t: TestContext, target: Browser = 'firefox', selected = 'openai') {
+async function pairing(t: TestContext, target: Browser = 'firefox', selected = 'openai', mac = false) {
   const peer = helper()
   const f = fixture(peer.socket, target)
   f.state.allowed = true
+  const app = mac ? companion(f) : undefined
   const { window: w } = new JSDOM(read('consent.html', target), {
     runScripts: 'outside-only', url: 'moz-extension://test/consent.html#' + selected
   })
@@ -303,7 +304,7 @@ async function pairing(t: TestContext, target: Browser = 'firefox', selected = '
     return peer.ready
   }
   const check = w.document.querySelector<HTMLButtonElement>('#check')!
-  return { ...f, start, result, input, check, document: w.document, spoken: peer.spoken, ready: peer.ready }
+  return { ...f, app, start, result, input, check, document: w.document, spoken: peer.spoken, ready: peer.ready }
 }
 
 for (const [service, label, voice] of [
@@ -510,4 +511,196 @@ test('Firefox setup requires an available voice and explicit permission before s
   await approve()
   assert.equal(saved[engineKey], 'remote')
   assert.equal(state.sockets, 0)
+})
+
+test('companion persists without a session secret and cannot be inferred from a legacy selection', async () => {
+  const f = fixture()
+  const store = consentStore(f.browser.storage)
+  const revision = crypto.randomUUID()
+  Object.assign(f.saved, { [engineKey]: 'google', [choiceKey]: crypto.randomUUID() })
+  assert.equal(await store.activeConnection(), undefined)
+  assert.ok(await store.commit(await store.selection(), 'google', code))
+  assert.equal((await store.activeConnection())?.mode, 'manual')
+  const previous = await store.selection()
+  assert.equal(await store.commitNative(previous, 'google', 'invalid'), false)
+  assert.ok(await store.commitNative(previous, 'google', revision))
+  assert.deepEqual(f.session, {})
+  const restored = await consentStore(f.browser.storage).activeConnection()
+  assert.deepEqual(restored, { id: f.saved[choiceKey], provider: 'google', revision, mode: 'native', reuse: false })
+  assert.equal(await store.activePairing(), undefined)
+  assert.equal(await store.commitNative(previous, 'azure', revision), false)
+  f.saved[engineKey] = 'azure'
+  assert.equal(await store.activeConnection(), undefined)
+  await store.useLocal()
+  assert.ok(!JSON.stringify(f.saved).includes(revision))
+})
+
+function companion(f: ReturnType<typeof fixture>) {
+  const state = { revision: crypto.randomUUID(), allowed: true, mac: true, started: 0, requests: [] as unknown[],
+    beforeStatus: () => {} }
+  const runtime = f.browser.runtime
+  runtime.getPlatformInfo = async () => ({ os: state.mac ? 'mac' : 'linux' })
+  f.browser.permissions.getAll = async () => ({
+    data_collection: f.state.allowed ? ['websiteContent'] : [], permissions: state.allowed ? ['nativeMessaging'] : []
+  })
+  runtime.connectNative = name => {
+    assert.equal(name, 'org.pronuntia.speech')
+    state.started++
+    const receive = hook<(message: unknown) => void>()
+    return {
+      onMessage: receive, onDisconnect: hook(), disconnect() {},
+      postMessage(frame) {
+        const { kind, v, id, provider, request } = structuredClone(frame) as Record<string, unknown>
+        const reply = (fields: unknown) => queueMicrotask(() => receive.listener({ v, id, provider, ...fields as object }))
+        if (kind === 'status') {
+          state.beforeStatus()
+          return reply({ kind, revision: state.revision })
+        }
+        state.requests.push(request)
+        if ((request as { action?: string }).action === 'check') return reply({ kind: 'ready' })
+        reply({ kind: 'chunk', data: 'AQIDBAUG', index: 0 })
+        reply({ kind: 'end', bytes: 6 })
+      }
+    }
+  }
+  runtime.connect = ({ name }) => {
+    const incoming = hook<(message: unknown) => void>()
+    const outgoing = hook<(message: unknown) => void>()
+    const disconnect = hook<() => void>()
+    f.onConnect.listener({
+      name, sender: { ...sender, url: runtime.getURL('consent.html#openai') },
+      onMessage: incoming, onDisconnect: disconnect,
+      postMessage(message) { outgoing.listener(structuredClone(message)) },
+      disconnect() { throw Error('Invalid setup port') }
+    })
+    return { name, onMessage: outgoing, onDisconnect: hook(), disconnect: () => disconnect.listener(),
+      postMessage: message => incoming.listener(structuredClone(message)) }
+  }
+  return state
+}
+
+test('native playback rechecks credentials before cache hits, consent before delivery and never falls back', async () => {
+  const f = fixture()
+  const native = companion(f)
+  f.state.allowed = true
+  const store = consentStore(f.browser.storage)
+  await store.commitNative(await store.selection(), 'openai', native.revision)
+  await f.browser.storage.local.set({ [reuseKey]: true })
+  const play = () => f.send({ ...request, reuseAudio: true })
+  assert.equal(await play(), undefined)
+  assert.equal(await play(), undefined)
+  assert.equal(native.started, 2)
+  assert.deepEqual(native.requests, [request])
+  native.revision = crypto.randomUUID()
+  assert.equal(await play(), 'replaced')
+  native.allowed = false
+  assert.equal(await play(), 'consent')
+  f.onRemoved.listener({ permissions: ['nativeMessaging'] })
+  await flush()
+  assert.equal(f.saved[engineKey], 'local')
+  assert.equal(f.state.sockets, 0)
+  assert.deepEqual(native.requests, [request])
+})
+
+test('only Mac Firefox offers a trusted native opt-in, two separate checks and a manual alternative', async t => {
+  for (const browser of ['chromium', 'firefox'] as const) {
+    const plain = await pairing(t, browser)
+    assert.equal(plain.document.getElementById('connection-choice')!.hidden, true)
+  }
+  const f = await pairing(t, 'firefox', 'openai', true)
+  const control = f.document.querySelector<HTMLButtonElement>('#use-mac')!
+  const mode = f.document.querySelector<HTMLSelectElement>('#connection')!
+  const storage = consentStore(f.browser.storage)
+  const click = async (button: HTMLButtonElement) => {
+    await button.onclick!.call(button, { isTrusted: true } as PointerEvent)
+    await flush()
+  }
+  assert.equal(mode.value, 'native')
+  assert.equal(f.document.getElementById('terminal')!.hidden, true)
+  control.click()
+  assert.equal(f.app!.started, 0)
+  f.state.allowed = false
+  await click(control)
+  assert.equal(f.app!.started, 0)
+  assert.equal(await storage.activeConnection(), undefined)
+  f.state.allowed = true
+  await click(control)
+  assert.equal((await storage.activeConnection())?.mode, 'native')
+  assert.equal(f.app!.started, 1)
+  await click(f.check)
+  assert.match(f.result.textContent, /companion is connected/)
+  assert.deepEqual(f.app!.requests, [])
+  await click(f.document.querySelector<HTMLButtonElement>('#test-provider')!)
+  assert.deepEqual(f.app!.requests, [{ action: 'check', voice: 'marin' }])
+  assert.match(f.result.textContent, /No audio requested/)
+  mode.value = 'manual'
+  mode.dispatchEvent(new f.document.defaultView!.Event('change'))
+  assert.equal(f.document.getElementById('terminal')!.hidden, false)
+  assert.equal((await storage.activeConnection())?.mode, 'native')
+})
+
+test('a failed cleanup cannot restore the old code or hide the new native choice', async () => {
+  for (const operation of ['get', 'remove'] as const) {
+    const { browser } = fixture()
+    const store = consentStore(browser.storage)
+    await store.commit(await store.selection(), 'google', code)
+    browser.storage.session[operation] = async () => { throw Error('unavailable') }
+    assert.equal(await store.commitNative(await store.selection(), 'azure', crypto.randomUUID()), true)
+    assert.equal((await store.activeConnection())?.mode, 'native')
+    assert.equal(await store.activePairing(), undefined)
+  }
+})
+
+test('Reset and missing grants during native setup win over the delayed status reply', async t => {
+  for (const change of ['reset', 'revoked', 'missed notification']) {
+    const f = await pairing(t, 'firefox', 'google', true)
+    const store = consentStore(f.browser.storage)
+    const button = f.document.querySelector<HTMLButtonElement>('#use-mac')!
+    f.app!.beforeStatus = () => {
+      if (change === 'reset') void store.useLocal()
+      else {
+        f.app!.allowed = false
+        if (change === 'revoked') f.onRemoved.listener({ permissions: ['nativeMessaging'] })
+      }
+    }
+    await button.onclick!.call(button, { isTrusted: true } as PointerEvent)
+    assert.equal(await store.activeConnection(), undefined)
+    assert.deepEqual(f.app!.requests, [])
+    assert.equal(f.state.sockets, 0)
+    assert.equal(f.app!.started, 1)
+  }
+})
+
+test('content scripts and subframes cannot request companion inspections', () => {
+  const f = fixture()
+  const app = companion(f)
+  f.state.allowed = true
+  const setup = { ...sender, url: f.browser.runtime.getURL('consent.html') }
+  for (const from of [sender, { ...setup, id: 'other' }, { ...setup, frameId: 1 }]) {
+    let denied = false
+    f.onConnect.listener({
+      name: 'pronuntia:companion', sender: from, onMessage: hook(), onDisconnect: hook(),
+      postMessage() { assert.fail() }, disconnect() { denied = true }
+    })
+    assert.ok(denied)
+  }
+  assert.equal(app.started, 0)
+})
+
+test('native playback never sends a name if authorization changes during the handshake', async () => {
+  for (const change of ['reset', 'permission', 'provider']) {
+    const f = fixture()
+    const app = companion(f)
+    f.state.allowed = true
+    const store = consentStore(f.browser.storage)
+    await store.commitNative(await store.selection(), 'openai', app.revision)
+    app.beforeStatus = () => {
+      if (change === 'reset') void store.useLocal()
+      if (change === 'permission') app.allowed = false
+      if (change === 'provider') f.saved[engineKey] = 'azure'
+    }
+    assert.equal(await f.send(request), 'consent')
+    assert.equal(app.started, 1)
+    assert.deepEqual(app.requests, [])
+  }
 })

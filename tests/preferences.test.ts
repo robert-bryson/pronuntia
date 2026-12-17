@@ -90,7 +90,7 @@ test('settings persist across reloads and reset only the extension keys', async 
     'pronuntia.v1.playback': 'speech', 'pronuntia.v1.speed': 'slow',
     'pronuntia.v1.engine': 'local', 'pronuntia.v1.remoteVoice': '', 'pronuntia.v1.openAIVoice': 'marin',
     'pronuntia.v1.googleVoice': 'en-US-Chirp3-HD-Kore', 'pronuntia.v1.azureVoice': 'en-US-JennyNeural',
-    'pronuntia.v1.reuseAudio': false
+    'pronuntia.v1.reuseAudio': false, 'pronuntia.v1.companion': null
   })
   const reopened = preferences(f.area, () => {})
   await reopened.load()

@@ -10,7 +10,7 @@
   strong { color: #41644d; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
   h1 { font: 600 30px/1.2 Georgia,serif; margin: 10px 0; }
   button { font: 600 15px system-ui; color: #155938; background: #edf5ed; border: 0; border-radius: 10px; padding: 12px 16px; margin: 0 4px 6px 0; min-height: 44px; cursor: pointer; }
-  #allow, #pair { background: #145c39; color: #fff; }
+  #allow, #pair, #use-mac { background: #145c39; color: #fff; }
   button:disabled { opacity: .55; cursor: default; }
   :focus-visible { outline: 3px solid #0064b5; outline-offset: 2px; }
   [hidden] { display: none !important }
@@ -18,7 +18,10 @@
   input, select { width: 100%; box-sizing: border-box; margin: 6px 0 10px; border-radius: 8px; border: 1px solid #83a58d; padding: 10px; font: inherit; color: inherit; background: #fff; }
   code { display: block; background: #f3f6ef; font-size: 14px; padding: 8px 12px; border-radius: 8px; overflow-wrap: anywhere; user-select: all; }
   #firefox, #check-note, #source { font-size: 14px; color: #45624d; }
-  #pair { width: 100%; }
+  #pair, #use-mac { width: 100%; }
+  #mac { padding: 14px 16px; background: #f3f6ef; border-radius: 10px; margin: 4px 0 12px; }
+  #mac p { margin: 0 0 12px; }
+  #mac small { display: block; margin-top: 6px; color: #45624d; }
   section { border-top: 1px solid #cfddd3; margin: 16px 0; }
   h2 { font-size: 18px; margin-bottom: 4px; }
   p { margin: 8px 0 14px; }
@@ -35,6 +38,20 @@
   <section>
     <h2><label for="provider">Cloud provider</label></h2>
     <select id="provider" disabled></select>
+    <div id="connection-choice" hidden>
+      <label for="connection">Connection</label>
+      <select id="connection" disabled>
+        <option value="native">Mac companion</option>
+        <option value="manual" selected>Terminal helper</option>
+      </select>
+    </div>
+    <div id="mac" hidden>
+      <p>Open <b>Pronuntia Companion</b> in Applications. Select <b>Connect to Firefox</b> and add this provider. You can then close the app.</p>
+      <p id="disclosure"></p>
+      <button id="use-mac" disabled>Use Mac companion</button>
+      <small>Reset switches to Local. To delete a saved credential from Keychain, use Remove in the Mac app.</small>
+    </div>
+    <div id="terminal">
     <div>Run this command in the release folder with Node.js 24 or later.</div>
     <code id="command"></code>
     <p id="source"></p>
@@ -42,6 +59,7 @@
     <label for="code">Pairing code · 24 characters</label>
     <input id="code" type="password" autocomplete="one-time-code" spellcheck="false" required pattern="[A-Za-z0-9_\-]{24}" title="Enter the 24-character code from the helper.">
     <button id="pair" disabled>Pair helper</button>
+    </div>
     <p id="result" role="status">Checking permissions…</p>
     <button id="check" disabled aria-describedby="check-note">Check helper</button>
     <button id="test-provider" disabled aria-describedby="check-note">Check provider</button>
