@@ -1,59 +1,72 @@
-# Pronuntia 0.5.1 engineering review
+# Pronuntia 0.8.1 engineering review
 
-The working tree and index were clean at `e3ac973` on `main`. There were no untracked files. The review therefore covered the latest change, 0.5.0, against 0.4.2 at `5a7be1d`. That change touched 44 files. Line numbers below refer to `e3ac973`.
+The index and working tree were clean on `main`. The review covered the 47 files in `4c4306b` against `76de270`, the commit with the [0.8.0 plan](PLAN-0.8.0.md). File and line references below point to `4c4306b`. The [previous review](REVIEW-0.5.1.md) covers 0.5.1.
 
-All 201 original tests passed. Those tests checked consent before a request started. They missed what happened when the user changed a setting while the helper was still connecting. A regression test reproduced delivery of the scientific name to a simulated helper **after Firefox permission was revoked**. No test used a paid account.
+All 279 original Node tests passed. The suite missed a serious consent failure. If setup paused just before the last write, a user could select Reset, see Local, then have the delayed write enable cloud speech again. A separate test showed that a click could use an account selected **after** the click. Both tests used simulated services.
 
-See the [test log](TESTED.md#051-local-preview) for results and limits. The [previous review](REVIEW-0.4.1.md) covers 0.4.1.
+The corrections below are in 0.8.1. See the [test log](TESTED.md#081-local-preview) for the measured coverage and the installation checks that remain open.
 
 ## Standards
 
-The project documents at `e3ac973` supply the rules in this table. All seven findings have fixes in 0.5.1.
+The rule references use the original [privacy notice](../PRIVACY.md), [contributor guide](../CONTRIBUTING.md), [user guide](../README.md), [release instructions](RELEASE.md) and [0.5.1 review](REVIEW-0.5.1.md).
 
-| Severity | Original code and rule | Fault and correction |
+| Severity | Original code and rule | Problem and correction |
 | --- | --- | --- |
-| High | `src/extension/background.ts` 23–37 and 42–59, `src/extension/relay.ts` 33–37, `src/platform/preferences.ts` 97–102. CONTRIBUTING 104 and PRIVACY 30–34 require revocation to stop remote speech. | Delay the helper proof and revoke the Firefox grant. The background had already read the code. It sent the name after revocation. A failed speed save could also suppress the switch to Local. The background now aborts pending requests. The relay checks the active pairing and permission again before it sends text. Tabs apply the engine change even with unrelated unsaved edits. |
-| High | `src/extension/consent.ts` 51–71. CONTRIBUTING 96 and PRIVACY 42 require Reset to clear pairing. README 111 rules out playback after failed opt-in. | Select Reset in a second tab during setup. The late proof selected OpenAI again. Separately, a failed write after a browser restart could activate a new code against the remembered engine. Each selection now has an identifier. Setup checks the previous selection and writes the matching local identifier last. A failed save removes its own provisional code. |
-| Medium | `src/platform/preferences.ts` 97–102 and 146–151. README 68 and 84 require a shared choice and no remote provider substitution. | Change only the remote voice in one tab. A second tab kept Automatic and could send text to another provider. Tabs now process individual settings changes. Playback checks the saved voice identifier even if a tab missed the event. |
-| Medium | `src/main.ts` 13–18. ROADMAP 102 applies late settings to the next request. | Start a local reading before storage returns a remote engine. The first request stopped. A request now keeps its controller through completion or recording fallback. An explicit engine change still stops playback. |
-| Medium | `src/main.ts` 41–43 and 67–72, `src/ui/panel.ts` 48–54, 74 and 113–150. README 125 requires Retry to keep the word and speed. PRIVACY 24–26 limits playback to the user's choice. | After a failed slow reading, a page-generated click could replace the heading or speed before the remote check. The panel now rejects the event before changing the active name, reading, or word. Retry stores the failed item and speed together. |
-| Medium | `tools/openai/main.ts` 35. CONTRIBUTING 105 excludes pairing codes from logs. | Start the helper with an environment key and redirect standard output. The log received a usable code. The helper now checks the output terminal before it reads the key or starts the listener. |
-| Low | `src/extension/background.ts` 26, 32–34 and 57–59, `src/extension/consent.ts` 63–67. ROADMAP 102 puts browser storage in `src/platform/`. | Two extension contexts handled the same storage keys independently. The [consent store](../src/platform/consent.ts) now owns the saved selection, session code and invalidation checks. |
+| High | `src/platform/consent.ts` 50–55. PRIVACY 38 and CONTRIBUTING 117 require Reset to stop setup. | A late selection snapshot could overwrite a completed Reset. A second read before the write left the same gap. Reset now writes a separate marker. Both the panel and background ignore a grant that does not match that marker. |
+| High | `src/platform/consent.ts` 55–61. README 152 says a failed opt-in cannot enable speech. | The final read could fail after the browser had saved the grant. Setup reported a failed save while the account remained active. Setup now distinguishes a write failure from an unverified success. It tells the user to reopen setup and check the active engine. |
+| Medium | `src/platform/consent.ts` 58–59. PRIVACY 64 and REVIEW 16 tie a pairing to one selection. | A delayed call to `session.remove` could delete a newer terminal pairing. Each selection now owns a separate session key. Cleanup can delete only that key and the legacy entry. |
+| Medium | `src/extension/background.ts` 70–72. PRIVACY 68–72 and CONTRIBUTING 121 limit reuse to ten minutes. | The cache returned a clip before the connection check. Advancing the test clock 601 seconds during that check still returned the clip. The lookup now follows the local proof and checks the saved reuse setting again. |
+| Medium | `src/extension/consent.ts` 160–174 and `background.ts` 51–57. CONTRIBUTING 136 and RELEASE 8 require an accurate voice check. | The setup page and background read the voice separately. Changing Marin to Cedar between reads could produce a success message for the wrong voice. The background now returns the voice it actually checked. |
+| Medium | `companion/macos/Credentials.swift` 48–89. PRIVACY 50–54 limits an edit to one record. | A lookup could read the first item in a search list. A broad update or deletion could affect other matches. Reads now use one user keychain. Edits verify the expected revision and use one persistent item reference. |
+| Medium | `scripts/test-firefox-mac.ts` 52–65. CONTRIBUTING 128 requires test cleanup. | The timeout started after Firefox connected. A stalled launch or interrupt could leave a registration that blocked the next run. The deadline now starts before launch. Exit, interrupt and termination handlers check file identity and contents before removal. |
+| Low | `companion/macos/OAuth.swift` 121–155. PRIVACY 52 sets a three-minute deadline. | A late connection got three extra seconds. Each socket read now uses the earlier of the client limit and the original sign-in deadline. |
+| Low | `src/extension/consent.ts` 41–42. README 34 and RELEASE 29 describe a temporary installation. | Setup promised that the choice survived restart. It now explains that Firefox removes temporary extensions on restart. |
 
-[Firefox can report unchanged storage keys](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/StorageArea/onChanged). The store compares old and new values. An explicit Reset still gets a new identifier when Local is already active. The temporary code stays in [session storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/session).
+The record checks account for the [macOS keychain search list](https://developer.apple.com/documentation/security/ksecmatchsearchlist) and the scope of [SecItemDelete](https://developer.apple.com/documentation/security/secitemdelete%28_%3A%29). The [file-based keychain](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains) needs two compatibility calls for the user default and background prompts. Only those calls suppress deprecation warnings. The simulated tests inspect the queries. They cannot verify real Keychain access after signing.
 
 ### Additional technical findings
 
-These three findings came from code and dependency checks. They are separate from the documented rules.
-
-- **Medium · Audio validation.** In `tools/openai/realtime.ts` 60, Node accepted a valid base64 prefix with trailing junk. The helper now rejects non-string, empty, and malformed audio chunks. The tests also check incomplete audio, size limits, cancellation, and stale playback callbacks.
-- **Medium · Catalog validation.** In `src/audio/openai.ts` 12, the helper enforced the length limit after the resolver expanded ×. The catalog checked only the source value. A 299-letter string followed by × passed validation and then exceeded the limit. The compiler now checks normalized speech for the full reading and each practice word.
-- **Medium · Development dependencies.** The first full npm audit reported eight moderate findings in the `web-ext` dependency tree. The production audit was clean. The affected components were `css-what` 6.2.2 ([parser](https://github.com/advisories/GHSA-2xp8-p559-r942), [escaping](https://github.com/advisories/GHSA-4x64-245j-54h4), [serialization](https://github.com/advisories/GHSA-9j36-46c5-8qff)) and `minimatch` 10.2.6 under `multimatch` ([matching](https://github.com/advisories/GHSA-g3hv-75wg-m249), [escaping](https://github.com/advisories/GHSA-c859-jr93-m5j4)). Scoped overrides select 8.1.0 and 11.0.13 respectively. Both cross major versions. Remove the overrides when upstream accepts fixed versions. Repeat the clean install, audit, Firefox lint, and package checks.
+- **Account replacement.** `App.swift` 177–194 treated an unreadable record like an absent one. `Credentials.swift` 79 then converted a duplicate Add into an update. The app blocks edits on a read error. Add stops on a duplicate. Test, Replace and Remove reject an obsolete revision. The app displays only the public fields from a successful save.
+- **Provider error handling.** `Realtime.swift` 34–43 lost the error type when OpenAI returned a null or unfamiliar code. Both implementations now use the same test cases for authentication, access, service and quota failures.
+- **Concurrent tests.** `tests/Tests.swift` used a mutable dictionary for simultaneous credential reads and writes. A lock now protects the test vault. The renewal test still runs two requests concurrently.
 
 ### Maintenance judgments
 
-These are design judgments. The project has no rule against the original forms.
+These are design judgments. The project does not prohibit the original forms.
 
-| Possible issue | Original location | Correction |
+| Possible issue | Original example | Change |
 | --- | --- | --- |
-| Duplicate engine labels | `src/ui/panel.ts` 109 and `src/extension/consent.ts` 68 | Use one map for the selection messages. |
-| Repeated engine checks | `src/main.ts` 29–34 | Select a controller once for each request. Keep the OpenAI timeout with its audio port. |
-| Fragile DOM traversal | `src/ui/settings.ts` 124–129 | Keep the field label and caption when creating the selector. Update the caption directly. |
-| Unclear voice indexes | `tests/audio.test.ts` 377–397 and 422 | Name the selected voice and the alternatives. Remove the selected voice by identity. |
-| Duplicate browser fixtures | `tests/browser.ts` 206–220 and 252–270 | Use one simulated voice list and capture both speech text and request rates. |
-| Duplicate rate constants | `src/audio/openai.ts` 6 and 13, `src/audio/controller.ts` | Derive supported rates and the request type from the playback presets. |
+| Duplicate code | The setup page and background both read `providers[provider].field`. | Read the checked voice once. Return it with the result. |
+| Repeated conditions and primitive arguments | `Speech.swift` 48–105 used `let google = provider == .google` and an empty default token. | Separate the Google and Azure operations. Share the response limit check and voice-list validation. |
+| Ambiguous name | `item.location` meant a project or a region. | Use `project` and `region` at the request boundary. Keep the stored field name to read existing records. |
+| Repeated groups of fields | Refresh copied `location`, `clientID`, `clientSecret` and `revision`. | `Credential.renewed` changes just the token. |
+| Duplicate architecture rules | Both Mac scripts tested `process.arch === 'arm64'`. | The compiler and packager now share `macArch`. |
+| Long function | `native.ts` handled `m.kind === 'chunk'` inside the port state machine. | A separate function validates chunk order, size, encoding and the final byte count for one clip. |
 
 ## Spec
 
-The 0.5 request called for a local default, opt-in browser voices, and OpenAI with the user's own key. The implementation provided all three. The following four behaviors conflicted with the stated contract. This list overlaps the standards review.
+Each quotation is from the [implementation plan](PLAN-0.8.0.md). Some cases also violate a project rule above. The two checks answer separate questions.
 
-| Original requirement | Reproduction | Resolution and test |
+### Incorrect behavior
+
+| Severity | Plan requirement | Problem and correction |
 | --- | --- | --- |
-| PRIVACY 32 and 42. “Select **Local** or **Reset** under **Voice and speed** to turn off remote speech.” | Start pairing, reset from another tab, then finish the handshake. The late result enabled OpenAI. | Fixed. [Setup tests](../tests/extension.test.ts) interrupt the handshake and the session write. They also cover Reset while Local is already active. |
-| README 111. “A failed remote opt-in cannot start remote playback.” | Retain the OpenAI preference, clear the session and fail the final local write during reconnection. The new pairing still worked. | Fixed. A request requires matching local and session identifiers. [Storage tests](../tests/extension.test.ts) check failed saves, cleanup errors and a newer replacement pairing. |
-| README 68. “The extension remembers your choice across iNaturalist tabs.” | Select a specific online voice while another tab still shows Automatic. The stale tab could use another provider. | Fixed. [Preference tests](../tests/preferences.test.ts) check voice-only edits, missed events and failed saves. A mismatch blocks playback. |
-| PRIVACY 32 and 34. “Switching engines or closing the panel stops current playback.” “Revocation also switches the extension to Local.” | Revoke permission after a request starts but before the helper returns its proof. The name reached the helper. | Fixed. [Background tests](../tests/extension.test.ts) hold the final proof and check the messages received after Reset, revocation, and a missed notification. The positive control delivers one request. |
+| High | Line 81, “refusal, Reset or revocation in another tab wins over an unfinished setup.” | `src/platform/consent.ts` let a delayed native or manual setup complete after Reset. Refusal also left pending approvals valid. A new marker invalidates old attempts. A refusal preserves an already confirmed selection when it still matches. |
+| High | Line 75, “Recheck both grants, the provider, the connection and the saved selection ID before sending text.” | `src/audio/pcm.ts` 64–68 and 95, `preferences.ts` 118–132 and `background.ts` 63 and 92–98 did not bind a click to its selection. A delayed audio start could use a new account or connection for the same provider. The player captures the ID before resuming audio. The background rejects a missing or stale ID. |
+| High | Line 68, “a temporary loopback callback during sign-in only”. | `OAuth.swift` 141–165 called `shutdown` on the listener. The worker still waited two seconds after cancellation on the test Mac. A poll error could also lead to a blocking accept. The worker now checks cancellation at intervals of at most 100 ms. It uses nonblocking sockets and closes them before it returns. |
+| Medium | Line 65, “Distinguish authentication, model access and quota failures.” | `Realtime.swift` 34–42 ignored a useful error type. `Speech.swift` 92 reported malformed voice metadata as a network error. The new tests cover null codes, unknown codes, invalid JSON and missing voice fields. |
+| Medium | Line 79, “deletes the selected Keychain item.” | `Credentials.swift` 48–89 did not bind the operation to the selected record. A stale Remove now fails before deletion. |
 
-The patch keeps the existing hosts, Gecko ID, and engine choices. Unreviewed readings remain in the listening tool. Remote audio quality, live installations of 0.5.1, and signed distribution remain unverified.
+### Partial requirements
 
-**Summary** — Standards had 7 findings, 3 additional technical findings and 6 maintenance judgments. The largest standards risk was delivery after permission loss. Spec had 4 findings. The largest spec risk was a stale setup that reversed Reset.
+| Plan requirement | Problem and correction |
+| --- | --- |
+| Lines 27 and 52, “Accept cancellation” and “Abort on … permission loss”. | `src/extension/consent.ts` 164–168 discarded the terminal check's cancellation handle. A provider check could run for 23 seconds after Reset. The background now owns and cancels both types of provider check. |
+| Line 78, “Check local status before a cache hit.” | `src/extension/connection.ts` 28–31 accepted a cached terminal clip without proving the helper still had the code. A restarted helper now requires pairing again. A cache hit sends no text to the helper. |
+| Lines 91 and 79, “reinstalling or removing the companion cannot silently activate a cloud engine” and “Explain the difference in both places.” | `App.swift` 98–103 and `Registration.swift` 52–55 allowed Disconnect and reconnect to reuse the original approval. The revision now includes a new registration identifier on reconnect or move. An in-place update preserves the registration. Both interfaces explain Reset and Remove. |
+
+### Behavior outside the plan
+
+Line 78 says “Clear clips and stop pending work on changes.” In `src/extension/background.ts` 74–76, any native failure could erase regular clips. A failed private request could cause a later paid request in a regular tab. An unrelated failure now leaves the regular cache intact. A missing or replaced account still clears it.
+
+**Totals** — Standards found 9 rule violations, worst at high severity for a late write that reversed Reset. Spec found 9 issues, worst at high severity for a click that could charge a different account.

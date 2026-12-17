@@ -1,6 +1,5 @@
 import Foundation
 import Security
-import LocalAuthentication
 
 struct Credential: Codable {
     let revision: String
@@ -18,7 +17,12 @@ struct Credential: Codable {
         self.revision = revision
     }
 
+    func renewed(with token: String) -> Credential {
+        Credential(secret: token, location: location, clientID: clientID, clientSecret: clientSecret, revision: revision)
+    }
+
     func validate(_ provider: Provider) throws {
+        guard UUID(uuidString: revision) != nil else { throw Failure.rejected }
         guard !secret.isEmpty, secret.utf8.count <= 8192, secret.utf8.allSatisfy({ (33...126).contains($0) }) else {
             throw Failure.rejected
         }
@@ -36,57 +40,74 @@ struct Credential: Codable {
 
 protocol Vault {
     func load(_ provider: Provider) throws -> Credential
-    func save(_ item: Credential, for provider: Provider) throws
-    func remove(_ provider: Provider) throws
+    func save(_ item: Credential, for provider: Provider, replacing revision: String?) throws
 }
 
-// The UI and the Firefox host run the same executable. Use the user's local login
-// keychain and its application ACL, with no shared access group or synchronization.
+// Scope reads to the user's default file-based keychain. A replacement or
+// deletion must match the reviewed revision and target a single persistent ref.
 struct Keychain: Vault {
-    let interactive: Bool
+    struct Backend {
+        var userFile: () -> AnyObject? = { PronuntiaCopyUserKeychain() }
+        var copy = SecItemCopyMatching
+        var add = SecItemAdd
+        var update = SecItemUpdate
+        var delete = SecItemDelete
+    }
+    var backend = Backend()
 
-    private func query(_ provider: Provider) -> Object {
-        var search: Object = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Build.host,
-            kSecAttrAccount as String: provider.rawValue
-        ]
-        if !interactive {
-            let context = LAContext()
-            context.interactionNotAllowed = true
-            search[kSecUseAuthenticationContext as String] = context
-        }
-        return search
+    private func attributes(_ provider: Provider) -> Object {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: Build.host,
+         kSecAttrAccount as String: provider.rawValue]
     }
 
-    func load(_ provider: Provider) throws -> Credential {
-        var search = query(provider)
-        search[kSecReturnData as String] = true
-        search[kSecMatchLimit as String] = kSecMatchLimitOne
-        var value: CFTypeRef?
-        let status = SecItemCopyMatching(search as CFDictionary, &value)
+    private func read(_ provider: Provider) throws -> (credential: Credential, reference: Data) {
+        guard let file = backend.userFile() else { throw Failure.locked }
+        var query = attributes(provider)
+        query[kSecMatchSearchList as String] = [file]
+        query[kSecReturnData as String] = true
+        query[kSecReturnPersistentRef as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = backend.copy(query as CFDictionary, &result)
         if status == errSecItemNotFound { throw Failure.missing }
-        guard status == errSecSuccess, let data = value as? Data,
+        guard status == errSecSuccess, let row = result as? Object,
+              let reference = row[kSecValuePersistentRef as String] as? Data, !reference.isEmpty,
+              let data = row[kSecValueData as String] as? Data,
               let item = try? JSONDecoder().decode(Credential.self, from: data) else { throw Failure.locked }
         try item.validate(provider)
-        return item
+        return (item, reference)
     }
 
-    func save(_ item: Credential, for provider: Provider) throws {
+    func load(_ provider: Provider) throws -> Credential { try read(provider).credential }
+
+    private func target(_ provider: Provider, revision: String) throws -> CFDictionary {
+        let record = try read(provider)
+        guard record.credential.revision == revision else { throw Failure.replaced }
+        return [kSecClass as String: kSecClassGenericPassword, kSecMatchItemList as String: [record.reference]] as CFDictionary
+    }
+
+    func save(_ item: Credential, for provider: Provider, replacing revision: String?) throws {
         try item.validate(provider)
-        let search = query(provider)
-        let values = [kSecValueData as String: try JSONEncoder().encode(item)]
-        var status = SecItemUpdate(search as CFDictionary, values as CFDictionary)
-        if status == errSecItemNotFound {
-            let add = search.merging(values) { _, new in new }
-            status = SecItemAdd(add as CFDictionary, nil)
+        let data = try JSONEncoder().encode(item)
+        let status: OSStatus
+        if let revision {
+            let query = try target(provider, revision: revision)
+            status = backend.update(query, [kSecValueData as String: data] as CFDictionary)
+        } else {
+            // Never convert a failed Add into a replacement.
+            guard let file = backend.userFile() else { throw Failure.locked }
+            var add = attributes(provider)
+            add[kSecUseKeychain as String] = file
+            add[kSecValueData as String] = data
+            status = backend.add(add as CFDictionary, nil)
         }
+        if status == errSecDuplicateItem || status == errSecItemNotFound { throw Failure.replaced }
         guard status == errSecSuccess else { throw Failure.locked }
     }
 
-    func remove(_ provider: Provider) throws {
-        let status = SecItemDelete(query(provider) as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure.locked }
+    func remove(_ provider: Provider, revision: String) throws {
+        let status = backend.delete(try target(provider, revision: revision))
+        guard status == errSecSuccess else { throw Failure.locked }
     }
 }
 

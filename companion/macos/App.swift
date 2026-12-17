@@ -13,11 +13,11 @@ struct EntryPoint {
         // Headless startup must never construct a window or prompt for credentials.
         signal(SIGPIPE, SIG_IGN)
         alarm(30)
-        let vault = Keychain(interactive: false)
-        let speech = Speech(vault: vault)
-        await Host.run(verify: { try registration.verifyLaunch(args) },
-                       revision: { try vault.load($0).revision },
-                       perform: { try await speech.perform($0, revision: $1, op: $2) })
+        let speech = Speech(vault: Keychain(), registration: registration)
+        await Host.run(verify: {
+            try registration.verifyLaunch(args)
+            guard PronuntiaDisableKeychainUI() else { throw Failure.locked }
+        }, revision: speech.revision, perform: { try await speech.perform($0, revision: $1, op: $2) })
     }
 }
 
@@ -47,9 +47,9 @@ private extension Failure {
     var explanation: String {
         switch self {
         case .launcher: return "Check the app location and Firefox registration. An unrelated file cannot be replaced."
-        case .locked: return "Unlock your login keychain and allow access to the saved item."
+        case .locked: return "Unlock your default keychain and allow access to the saved item."
         case .missing: return "Add this provider first."
-        case .replaced: return "The credential changed. Check the saved account again."
+        case .replaced: return "The credential changed. Select Retry to check the saved account again."
         case .version: return "Install matching versions of Pronuntia and the companion."
         case .rejected: return "Check the credential, project or region and try again."
         case .voice: return "The default voice is unavailable for this account."
@@ -67,11 +67,13 @@ private typealias ViewState<Value> = SwiftUI.State<Value>
 
 private struct SettingsView: View {
     private let registration = Registration(executable: Bundle.main.executableURL!)
-    private let vault = Keychain(interactive: true)
+    private let vault = Keychain()
     private let accountLock = AccountLock()
     @ViewState private var provider = Provider.openai
     @ViewState private var connected = false
-    @ViewState private var saved = false
+    @ViewState private var savedRevision: String?
+    @ViewState private var unavailable = false
+    private var saved: Bool { savedRevision != nil }
     @ViewState private var secret = ""
     @ViewState private var location = ""
     @ViewState private var clientID = ""
@@ -113,7 +115,7 @@ private struct SettingsView: View {
                 HStack {
                     Text(provider.title).font(.headline)
                     Spacer()
-                    Label(saved ? "Saved in Keychain" : "No credential saved",
+                    Label(unavailable ? "Check saved account" : saved ? "Saved in Keychain" : "No credential saved",
                           systemImage: saved ? "lock.fill" : "key").foregroundStyle(.secondary)
                 }
                 if provider == .azure {
@@ -133,11 +135,12 @@ private struct SettingsView: View {
                             (saved ? "Replace" : "Add")) {
                         if saved { replacing = true } else { save() }
                     }.buttonStyle(.borderedProminent).disabled(!canSave)
-                    Button("Test") { test() }.disabled(!saved)
+                    if unavailable { Button("Retry") { refresh() } }
+                    else { Button("Test") { test() }.disabled(!saved) }
                     Spacer()
                     Button("Remove", role: .destructive) { removing = true }.disabled(!saved)
                 }
-                Text("Test checks the saved account online. It sends no name and requests no audio.")
+                Text("Test checks your account online without speech. Reset in Firefox switches to Local. Remove deletes the saved credential from Keychain.")
                     .font(.caption).foregroundStyle(.secondary)
             }.disabled(task != nil).textFieldStyle(.roundedBorder).controlSize(.large)
             Divider()
@@ -156,8 +159,9 @@ private struct SettingsView: View {
         .alert("Remove \(provider.title) from Keychain?", isPresented: $removing) {
             Button("Remove", role: .destructive) {
                 submit {
-                    try await accountLock.withLock { try vault.remove(provider) }
-                    refresh()
+                    guard let savedRevision else { throw Failure.missing }
+                    try await accountLock.withLock { try vault.remove(provider, revision: savedRevision) }
+                    display(nil)
                     feedback = "Removed. Select Local in Firefox or add another provider."
                 }
             }
@@ -170,26 +174,30 @@ private struct SettingsView: View {
     }
 
     private var canSave: Bool {
+        if unavailable { return false }
         if provider == .google { return !clientID.isEmpty && !location.isEmpty }
         return !secret.isEmpty && (provider == .openai || !location.isEmpty)
     }
 
-    private func refresh() {
+    // Keep only non-secret fields and the revision the user actually saw.
+    private func display(_ item: Credential?, unavailable: Bool = false) {
         secret = ""
-        location = ""
-        clientID = ""
+        location = item?.location ?? ""
+        clientID = item?.clientID ?? ""
+        savedRevision = item?.revision
+        self.unavailable = unavailable
+    }
+
+    private func refresh() {
         feedback = ""
         failed = false
-        saved = false
         do {
-            let item = try vault.load(provider)
-            saved = true
-            location = item.location
-            clientID = item.clientID
+            display(try vault.load(provider))
         } catch Failure.missing {
-            return
+            display(nil)
         } catch {
             failed = true
+            display(nil, unavailable: true)
             feedback = Failure.locked.explanation
         }
     }
@@ -201,13 +209,18 @@ private struct SettingsView: View {
             defer { task = nil }
             do { try await work() }
             catch {
+                let issue = (error as? Failure) ?? .network
+                if issue == .locked || issue == .replaced || issue == .missing {
+                    display(nil, unavailable: true)
+                }
                 failed = !Task.isCancelled
-                feedback = Task.isCancelled ? "Cancelled." : ((error as? Failure) ?? .network).explanation
+                feedback = Task.isCancelled ? "Cancelled." : issue.explanation
             }
         }
     }
 
     private func save() {
+        let expected = savedRevision
         let input = secret.trimmingCharacters(in: .whitespacesAndNewlines)
         let item = Credential(secret: provider == .google ? "pending" : input,
                               location: location.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -217,8 +230,8 @@ private struct SettingsView: View {
         submit {
             feedback = provider == .google ? "Finish signing in with Google in your browser." : "Saving…"
             let record = provider == .google ? try await OAuth.authorize(item) : item
-            try await accountLock.withLock { try vault.save(record, for: provider) }
-            refresh()
+            try await accountLock.withLock { try vault.save(record, for: provider, replacing: expected) }
+            display(record)
             feedback = "Saved. In Firefox, select \(provider.title) and choose Use Mac companion."
         }
     }
@@ -226,9 +239,9 @@ private struct SettingsView: View {
     private func test() {
         submit {
             feedback = "Checking \(provider.title)…"
-            let item = try vault.load(provider)
+            guard let savedRevision else { throw Failure.missing }
             let speech = Speech(vault: vault)
-            guard case .ready = try await speech.perform(provider, revision: item.revision, op: Operation(check: provider))
+            guard case .ready = try await speech.perform(provider, revision: savedRevision, op: Operation(check: provider))
             else { throw Failure.invalidProtocol }
             feedback = "\(provider.title) accepted the check. No speech requested."
         }

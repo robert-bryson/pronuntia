@@ -21,6 +21,13 @@
     "response": "AAAAMAAYAAw="
   },
   "openai": {
+    "failures": [
+      { "detail": { "type": "authentication_error", "code": null }, "expected": "auth" },
+      { "detail": { "type": "authentication_error", "code": "invalid_token" }, "expected": "auth" },
+      { "detail": { "type": "server_error", "code": "unavailable" }, "expected": "service" },
+      { "detail": { "code": "model_not_found" }, "expected": "access" },
+      { "detail": { "code": "insufficient_quota" }, "expected": "quota" }
+    ],
     "request": {
       "voice": "marin",
       "text": "Eschscholzia californica",

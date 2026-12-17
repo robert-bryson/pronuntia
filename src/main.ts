@@ -53,7 +53,7 @@ function mount(previous?: Readonly<Preferences>) {
     close
   })
   const cloud = (provider: Provider) => remoteAccess &&
-    new Controller(remoteAccess.cloud(provider, () => store.value), media, panel.report)
+    new Controller(remoteAccess.cloud(provider, store), media, panel.report)
   const controllers = {
     local: new Controller(local, media, panel.report),
     remote: new Controller(remote, media, panel.report),

@@ -42,6 +42,18 @@ function launch(path: string, extension = testIdentity.extension) {
   return { port, done }
 }
 
+function testCompanion(coverage: boolean) {
+  const binary = compileMac(work, coverage ? 'coverage' : 'tests')
+  if (!coverage) return execFileSync(binary, [], { stdio: 'inherit' })
+  const raw = join(work, 'unit.profraw')
+  const data = join(work, 'unit.profdata')
+  execFileSync(binary, [], { stdio: 'inherit', env: { ...process.env, LLVM_PROFILE_FILE: raw } })
+  execFileSync('/usr/bin/xcrun', ['llvm-profdata', 'merge', '-sparse', raw, '-o', data], { stdio: 'inherit' })
+  // Host runs separately in the pipe fixture. This report covers only unit tests.
+  execFileSync('/usr/bin/xcrun', ['llvm-cov', 'report', binary, '-instr-profile', data,
+    '-ignore-filename-regex=(Build|Tests|Host)\\.swift|KeychainAccess\\.h'], { stdio: 'inherit' })
+}
+
 try {
   const binary = compileMac(work, 'fixture')
   async function status(id?: string) {
@@ -75,5 +87,5 @@ try {
   assert.deepEqual(cancelled, { error: 'consent' })
   assert.deepEqual(await slow.done, [0, null])
   console.log('Swift fixture passed ID, status, split writes, full clip, cancellation and exit checks.')
-  if (!process.argv.includes('--fixture-only')) execFileSync(compileMac(work, 'tests'), [], { stdio: 'inherit' })
+  if (!process.argv.includes('--fixture-only')) testCompanion(process.argv.includes('--coverage'))
 } finally { rmSync(work, { recursive: true, force: true }) }

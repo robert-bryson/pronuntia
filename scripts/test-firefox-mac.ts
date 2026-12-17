@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import { build } from 'esbuild'
 import { testIdentity } from '../src/extension/identity.ts'
 import { compileMac } from './mac-build.ts'
+import { registerFixture } from './fixture-registration.ts'
 
 // web-ext supplies a fresh profile and removes it on exit. The fixture never links the providers.
 type Runner = { exit(): Promise<void> }
@@ -23,7 +24,9 @@ const server = createServer((req, res) => {
   res.writeHead(204).end()
   finish(req.url.slice(prefix.length))
 })
-let registration: string | undefined
+const removeWork = () => rmSync(work, { recursive: true, force: true })
+process.once('exit', removeWork)
+let unregister: (() => void) | undefined
 let runner: Runner | undefined
 let timer: NodeJS.Timeout | undefined
 try {
@@ -49,21 +52,25 @@ try {
     path: executable, allowed_extensions: [testIdentity.extension]
   })
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-  writeFileSync(path, manifest, { flag: 'wx', mode: 0o600 })
-  registration = manifest
+  unregister = registerFixture(path, manifest)
+  timer = setTimeout(() => {
+    console.error('Firefox did not complete the native test in 50 seconds.')
+    process.exit(1)
+  }, 50000)
   runner = await webExt.cmd.run({
     sourceDir, noReload: true, noInput: true, firefox: '/Applications/Firefox.app/Contents/MacOS/firefox',
     args: ['-headless'], startUrl: ['about:blank']
   })
-  timer = setTimeout(() => finish('timeout'), 35000)
   assert.equal(await result, 'passed')
   console.log('Firefox started the synthetic host twice and received the full clip.')
 } finally {
-  clearTimeout(timer)
   server.close()
   try {
-    if (registration && readFileSync(path, 'utf8') === registration) rmSync(path)
+    unregister?.()
+    await runner?.exit()
   } finally {
-    try { await runner?.exit() } finally { rmSync(work, { recursive: true, force: true }) }
+    clearTimeout(timer)
+    process.off('exit', removeWork)
+    removeWork()
   }
 }

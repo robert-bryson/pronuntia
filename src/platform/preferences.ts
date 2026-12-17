@@ -38,14 +38,40 @@ export type StorageArea = {
 const legacy = 'pronuntiaPreferences'
 const fields = ['voice', 'playback', 'speed', 'engine', 'remoteVoice', 'openAIVoice', 'googleVoice', 'azureVoice', 'reuseAudio'] as const
 const key = (field: typeof fields[number]) => 'pronuntia.v1.' + field
-const keys = [legacy, ...fields.map(key)]
 export const engineKey = key('engine')
 export const reuseKey = key('reuseAudio')
 // A fresh choice also identifies Reset while Local is already selected.
 export const choiceKey = 'pronuntia.v1.choice'
 export const nativeKey = 'pronuntia.v1.companion'
-export function engineChoice(engine: Engine, id = crypto.randomUUID()) {
-  return { [engineKey]: engine, [choiceKey]: id, [nativeKey]: null }
+// A grant can write its receipt but cannot overwrite a concurrent opt-out.
+// The browser stores these keys atomically with the rest of each settings edit.
+const resetKey = 'pronuntia.v1.reset'
+const grantKey = 'pronuntia.v1.grant'
+const consentKeys = [choiceKey, resetKey, grantKey]
+export const selectionKeys = [engineKey, reuseKey, nativeKey, ...consentKeys]
+const keys = [legacy, ...fields.map(key), ...consentKeys]
+export function selectionFrom(raw: Record<string, unknown>) {
+  const reset = raw[resetKey]
+  const grant = raw[grantKey] as { id?: unknown; reset?: unknown } | undefined
+  const id = raw[choiceKey]
+  const engine = raw[engineKey]
+  // Upgrades before the first Reset have no marker. Keep their existing selection.
+  if (engine !== 'local' && reset !== undefined && (grant?.reset !== reset || grant.id !== id)) {
+    return { engine: 'local', id: reset, reset }
+  }
+  return { engine, id, reset }
+}
+
+export function refuseSetup(id: unknown) {
+  const reset = crypto.randomUUID()
+  // Preserve only the previously confirmed selection when a new prompt is declined.
+  return { [resetKey]: reset, [grantKey]: { id, reset } }
+}
+
+export function engineChoice(engine: Engine, id = crypto.randomUUID(), reset?: unknown) {
+  const consent = engine === 'local' ? { [resetKey]: id, [grantKey]: null } :
+    { [grantKey]: { id, reset } }
+  return { [engineKey]: engine, [choiceKey]: id, [nativeKey]: null, ...consent }
 }
 
 function decode(value: unknown, fromLegacy = false): Preferences | undefined {
@@ -63,19 +89,25 @@ function decode(value: unknown, fromLegacy = false): Preferences | undefined {
   return { version, engine, voice, remoteVoice, openAIVoice, googleVoice, azureVoice, reuseAudio, playback, speed }
 }
 
-export async function readPreferences(area: StorageArea) {
+async function snapshot(area: StorageArea) {
   const raw = await area.get(keys)
+  const choice = selectionFrom(raw)
   const base = raw[legacy] === undefined ? defaults : decode(raw[legacy], true)
-  if (!base) return
+  if (!base) return { ...choice, value: undefined }
   const result: Record<string, unknown> = { ...base }
   for (const field of fields) {
     if (Object.hasOwn(raw, key(field))) result[field] = raw[key(field)]
   }
-  return decode(result)
+  if (choice.engine !== undefined) result.engine = choice.engine
+  return { ...choice, value: decode(result) }
 }
 
-function encode(edits: Partial<Preferences>) {
-  const update: Record<string, unknown> = edits.engine ? engineChoice(edits.engine) : {}
+export async function readPreferences(area: StorageArea) {
+  return (await snapshot(area)).value
+}
+
+function encode(edits: Partial<Preferences>, reset: unknown) {
+  const update: Record<string, unknown> = edits.engine ? engineChoice(edits.engine, undefined, reset) : {}
   for (const field of fields) {
     if (Object.hasOwn(edits, field)) update[key(field)] = edits[field]
   }
@@ -92,18 +124,21 @@ export function preferences(area: StorageArea | undefined, changed: (initial?: b
   let unsaved: Partial<Preferences> = {}
   let disposed = false
   let pending = 0
+  let selectionId: string | undefined
 
   async function load(firstRead = true) {
     if (!area) return
     const before = ++revision
     try {
-      const saved = await readPreferences(area)
+      const { value: saved, id } = await snapshot(area)
       if (before !== revision || disposed) return
+      selectionId = typeof id === 'string' ? id : undefined
       value = saved ?? { ...defaults }
       message = saved ? 'Saved on this device.' : 'Invalid settings. Using defaults.'
     } catch {
       if (before !== revision || disposed) return
       value = { ...defaults }
+      selectionId = undefined
       message = 'Could not read settings. Using defaults.'
     }
     // Keep unrelated edits in this tab without ignoring a remote opt-out.
@@ -117,7 +152,15 @@ export function preferences(area: StorageArea | undefined, changed: (initial?: b
   // Firefox can report unchanged keys. Only reload for actual settings edits.
   function synced(changes: Record<string, unknown>) {
     if (disposed) return
-    let refresh = false
+    const choice = changes[choiceKey] as { oldValue?: unknown; newValue?: unknown } | undefined
+    const replaced = choice?.newValue !== choice?.oldValue
+    let refresh = replaced || resetKey in changes
+    if (replaced && isProvider(value.engine)) {
+      // Stop an active or pre-audio request even when the new account uses the same provider.
+      selectionId = undefined
+      value = { ...value, engine: 'local' }
+      changed()
+    }
     for (const field of fields) {
       const change = changes[key(field)] as { oldValue?: unknown; newValue?: unknown } | undefined
       if (!change || change.newValue === change.oldValue) continue
@@ -148,10 +191,10 @@ export function preferences(area: StorageArea | undefined, changed: (initial?: b
       writes = writes.then(async () => {
         const edits = { ...unsaved, ...patch }
         try {
-          const latest = await readPreferences(area)
+          const { value: latest, reset } = await snapshot(area)
           const next = decode({ ...(latest ?? defaults), ...edits })!
           if (id === revision) value = next
-          await area.set(encode(latest ? edits : next))
+          await area.set(encode(latest ? edits : next, reset))
           unsaved = {}
           if (id === revision) message = 'Saved on this device.'
         } catch {
@@ -173,6 +216,7 @@ export function preferences(area: StorageArea | undefined, changed: (initial?: b
 
   return {
     get value(): Readonly<Preferences> { return value },
+    get selectionId() { return selectionId },
     get message() { return message },
     get persistent() { return !!area },
     async remoteEnabled() {

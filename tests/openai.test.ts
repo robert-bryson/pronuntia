@@ -195,6 +195,9 @@ test('the real helper only accepts authenticated extension connections and cance
   assert.deepEqual(await relay('incorrect', 'openai', delivery(sample), connect()), denied)
   assert.equal(await relay(code, 'openai', null, connect()), 'paired')
   assert.deepEqual(await relay(code, 'openai', delivery({ ...sample, text: '<bad>' }), connect()), denied)
+  const cached = { ...delivery(sample), cached: () => ({ pcm, cached: true }) }
+  assert.deepEqual(await relay('stale', 'openai', cached, connect()), denied)
+  assert.deepEqual(await relay(code, 'openai', cached, connect()), { pcm, cached: true })
   assert.equal(received.length, 0)
   assert.deepEqual(await relay(code, 'openai', delivery(sample), connect('chrome-extension://test')), { pcm })
   assert.deepEqual(received, [sample])
@@ -423,9 +426,9 @@ test('cloud playback closes the channel, stops audio and rejects stale or failed
     name: 'fixture', disconnect() {},
     onMessage: { addListener(listener) { receive = listener } },
     onDisconnect: { addListener(listener) { disconnected = listener } },
-    postMessage(message) { assert.deepEqual(message, { ...sample, reuseAudio: false }) }
+    postMessage(message) { assert.deepEqual(message, { ...sample, reuseAudio: false, selectionId: 'choice' }) }
   }
-  const port = cloudPort('openai', () => channel, () => ({ voice: 'marin', reuseAudio: false }))
+  const port = cloudPort('openai', () => channel, () => ({ voice: 'marin', reuseAudio: false, selectionId: 'choice' }))
   assert.equal(port.availability(), 'ready')
   const begin = () => port.start(sample.text, sample.rate, {
     started() { calls.push('started') }, ended() { calls.push('ended') }, failed(error) { calls.push(error) }
@@ -461,13 +464,15 @@ test('cloud playback closes the channel, stops audio and rejects stale or failed
   }
   const voice = 'en-US-Chirp3-HD-Kore'
   const sent: unknown[] = []
+  let selectionId = 'choice'
   const google = cloudPort('google', () => ({ ...channel, postMessage: request => sent.push(request) }),
-    () => ({ voice, reuseAudio: false }))
+    () => ({ voice, reuseAudio: false, selectionId }))
   google.start(sample.text, sample.rate, {
     started() {}, ended() {}, failed(error) { calls.push(error) }
   }, 'tɛst')
+  selectionId = 'changed-while-resuming'
   await Promise.resolve()
-  assert.deepEqual(sent, [{ ...sample, voice, ipa: 'tɛst', reuseAudio: false }])
+  assert.deepEqual(sent, [{ ...sample, voice, ipa: 'tɛst', reuseAudio: false, selectionId: 'choice' }])
   receive({ error: 'auth' })
   assert.equal(calls.at(-1), 'auth')
   source.start = () => { throw Error('Cannot start') }

@@ -2,7 +2,7 @@
 
 Pronuntia adds a speaker beside scientific names on iNaturalist. Use it on a taxon page, an observation, or an Explore card. **The pronunciation is an estimate.**
 
-**Pronuntia 0.8.0 uses Local by default.** It uses an installed English voice. You need no account, key, or helper. This preview has no automatic updates. Enable only one copy at a time.
+**Pronuntia 0.8.1 uses Local by default.** It uses an installed English voice. You need no account, key, or helper. This preview has no automatic updates. Enable only one copy at a time.
 
 To hear two voices read the same name, open **Voice and speed → Compare voices**. Start with California poppy. You can [adjust the speed and compare results](#compare-voices).
 
@@ -101,7 +101,9 @@ The optional Mac app lets Firefox start a process for each cloud request. After 
 4. On iNaturalist, select **Voice and speed → Speech engine**. Choose the provider and open its setup page. Select **Mac companion → Use Mac companion**. Grant native messaging and **Website content** if prompted.
 5. Select **Check companion** for a local check or **Check provider** for an online voice check. Neither requests audio. Return to the name and select **Replay**.
 
-**Reset** returns to Local. Use **Remove** in the Mac app to delete a saved provider from Keychain. Replacing a credential requires confirmation in Firefox. See [update and removal](docs/RELEASE.md#update-or-remove-the-mac-app). The [test log](docs/TESTED.md) lists the installation checks still open for this preview.
+**Reset** returns to Local. **Disconnect** removes the Firefox registration. Both keep your credentials. To delete one, select the provider in the Mac app and select **Remove**.
+
+If you reconnect the app, move it or replace an account, select **Use Mac companion** again in Firefox. If the app cannot read a credential, unlock your default keychain and select **Retry**. See [update and removal](docs/RELEASE.md#update-or-remove-the-mac-app). The [test log](docs/TESTED.md) lists the installation checks still open for this preview.
 
 ##### Terminal helper for Firefox and Chromium
 
@@ -134,7 +136,7 @@ Run `npm run speech -- azure`. Enter the [region ID](https://learn.microsoft.com
 
 Run `npm run speech -- openai` or `npm run openai`. Enter your [OpenAI API key](https://platform.openai.com/api-keys) at the hidden prompt or use an existing `OPENAI_API_KEY`. The helper uses [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). See the [test log](docs/TESTED.md) for the limits of the provider tests.
 
-**Reuse OpenAI audio** is off by default. Enable it to replay the same text with the same voice and speed from memory. **Cached** means the extension used a saved clip and made no new API request. A different speed, a new pairing, or an expired clip can cause a new charge. See [limits and clearing](PRIVACY.md#optional-openai-audio-reuse).
+**Reuse OpenAI audio** is off by default. Enable it to replay the same text with the same voice and speed from memory. **Cached** means the extension used a saved clip. It checked the Mac app or terminal helper locally. It sent no new request to OpenAI. A different speed, a new pairing, or an expired clip can cause a new charge. See [limits and clearing](PRIVACY.md#optional-openai-audio-reuse).
 
 **Local · on this device** turns off remote speech. **Reset** also clears saved voice choices and restores Normal speed. Firefox can retain the optional permission. You can revoke it separately in `about:addons`.
 
@@ -149,7 +151,9 @@ Changes apply to the next request. **Slower** and Shift-click cap the speech rat
 
 If your local voice disappears, the panel shows a warning. **Retry** uses Automatic if another local English voice is available. If two voices have the same name and language, use the identifier in the list to tell them apart.
 
-The extensions save each setting on this device. If you click before settings load, Local finishes that request. The next request uses your saved engine. If a save fails, check your settings after a reload. A failed remote opt-in cannot start remote playback.
+The extensions save settings on this device. If you select a name before the settings load, Local finishes that request. The next request uses your saved engine.
+
+If the extension cannot verify a saved choice, reopen setup. Check the active engine before you play a name. Select **Local** to turn off remote speech in all tabs.
 
 The userscript supports Local and remote browser voices. It keeps settings in memory. If you go Back to a cached page, the settings return. Reload the page to clear them. Google Cloud TTS, Azure Speech and OpenAI require the extension.
 

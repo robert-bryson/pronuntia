@@ -1,7 +1,7 @@
 import { cloudVoiceLabel, isProvider, providers, type Provider } from '../audio/cloud.ts'
 import { cloudError } from '../audio/errors.ts'
 import { englishVoices } from '../audio/speech.ts'
-import { engineNames, readPreferences, type Engine } from '../platform/preferences.ts'
+import { engineNames, type Engine } from '../platform/preferences.ts'
 import { api, consent, firefox, permission } from './api.ts'
 import { relay } from './relay.ts'
 import { authorized, inspectionPort, onMac, type Inspection } from './connection.ts'
@@ -39,7 +39,7 @@ function select(provider: Provider) {
     ' tests the local connection. Check provider contacts the service. Neither sends a name or requests audio.'
   if (native()) {
     document.getElementById('disclosure')!.textContent = 'Allow Firefox to communicate with the app and send the text you play to ' +
-      providers[provider].name + '. This choice stays active after restart. Charges may apply.'
+      providers[provider].name + '. A permanent installation remembers your choice. Firefox removes temporary extensions on restart. Charges may apply.'
     return status('Select Use Mac companion to confirm this provider. You can check an existing connection below.')
   }
   const credentials = {
@@ -93,7 +93,7 @@ async function setup() {
   }
 }
 
-function inspect(provider: Provider, action: 'status' | 'check'): Promise<Inspection> {
+function inspect(provider: Provider, action: 'status' | 'check', selectionId?: string): Promise<Inspection> {
   return new Promise(resolve => {
     const port = api.runtime.connect!({ name: inspectionPort })
     port.onDisconnect.addListener(() => resolve({ error: 'companion' }))
@@ -101,7 +101,7 @@ function inspect(provider: Provider, action: 'status' | 'check'): Promise<Inspec
       resolve(message as Inspection)
       port.disconnect()
     })
-    port.postMessage({ action, provider })
+    port.postMessage({ action, provider, selectionId })
   })
 }
 
@@ -121,7 +121,10 @@ async function choose(engine: Engine, mac = false) {
           data_collection: ['websiteContent'], ...(mac && { permissions: ['nativeMessaging'] })
         })
       ])
-      if (!granted) return status('Permission denied. Your engine selection did not change.', true)
+      if (!granted) {
+        await consent.refuse(previous)
+        return status('Permission denied. Your engine selection did not change.', true)
+      }
       let revision: string | undefined
       if (mac && isProvider(engine)) {
         if (!await permission(true)) return status('Allow native messaging and Website content in Firefox.', true)
@@ -135,8 +138,12 @@ async function choose(engine: Engine, mac = false) {
           return status('Could not pair. Start the terminal helper with ' + engine + ' enabled and copy its current code.', true)
         }
       }
-      if (!await permission(mac) || !(revision && isProvider(engine)
-        ? await consent.commitNative(previous, engine, revision) : await consent.commit(previous, engine, token))) {
+      const saved = await permission(mac) && (revision && isProvider(engine)
+        ? await consent.commitNative(previous, engine, revision) : await consent.commit(previous, engine, token))
+      if (saved === 'unverified') {
+        return status('The browser saved your choice. Reopen setup to verify which engine is active.', true)
+      }
+      if (!saved) {
         return status('Settings or permissions changed during setup. Check your selection and try again.', true)
       }
     }
@@ -155,23 +162,19 @@ async function verify(provider: Provider, online: boolean) {
       return status(mac ? 'Select Use Mac companion for this provider first.' : 'Pair the helper first. Enter its current code above.', true)
     }
     if (!await permission(mac)) return status('Check the Firefox permissions and confirm your choice again.', true)
-    const current = () => authorized(active)
     const name = providers[provider].name
-    const settings = await readPreferences(api.storage.local)
-    if (settings?.engine !== provider) return status('Check the saved engine and try again.', true)
-    const voice = settings[providers[provider].field]
     status(online ? 'Checking ' + name + '…' : 'Checking the local connection…')
-    const reply = active.mode === 'native' ? await inspect(provider, online ? 'check' : 'status') :
-      await relay(active.code, provider, online ? {
-        request: { action: 'check', voice }, signal: new AbortController().signal, authorized: current
-      } : null)
-    if (!await current()) return status('The pairing or permission changed. Check your engine selection.', true)
+    const reply = online ? await inspect(provider, 'check', active.id) :
+      active.mode === 'native' ? await inspect(provider, 'status') : await relay(active.code, provider, null)
+    if (!await authorized(active)) return status('The pairing or permission changed. Check your engine selection.', true)
     if (reply === 'paired') return status('The helper is connected. Use Check provider to test your account.')
     if ('revision' in reply) {
       if (active.mode !== 'native' || reply.revision !== active.revision) return status(cloudError(provider, 'replaced'), true)
       return status('The Mac companion is connected. Use Check provider to test your account.')
     }
-    if ('ready' in reply) return status(name + ' accepted the check for ' + cloudVoiceLabel(voice) + '. No audio requested.')
+    if ('ready' in reply && 'voice' in reply && typeof reply.voice === 'string') {
+      return status(name + ' accepted the check for ' + cloudVoiceLabel(reply.voice) + '. No audio requested.')
+    }
     status(cloudError(provider, 'error' in reply ? reply.error : 'protocol'), true)
   } catch {
     status('Could not check this pairing. Check your extension permissions.', true)

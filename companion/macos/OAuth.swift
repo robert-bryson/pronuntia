@@ -73,10 +73,14 @@ enum OAuth {
 // The app listens on a random IPv4 loopback port only during interactive sign-in.
 // A private dispatch queue keeps blocking socket reads off Swift's cooperative pool.
 final class Callback: @unchecked Sendable {
-    private let fd: Int32
+    private let lock = NSLock()
+    private var cancelled = false
+    private var fd: Int32
+    private let deadline: TimeInterval
     let uri: String
 
-    init() throws {
+    init(timeout: TimeInterval = 180) throws {
+        deadline = ProcessInfo.processInfo.systemUptime + timeout
         let socketID = socket(AF_INET, SOCK_STREAM, 0)
         guard socketID >= 0 else { throw Failure.network }
         var address = sockaddr_in()
@@ -89,12 +93,12 @@ final class Callback: @unchecked Sendable {
                 bind(socketID, addr, size) == 0 && listen(socketID, 4) == 0 && getsockname(socketID, addr, &size) == 0
             }
         }
-        guard success else { close(socketID); throw Failure.network }
+        guard success, fcntl(socketID, F_SETFL, O_NONBLOCK) == 0 else { close(socketID); throw Failure.network }
         fd = socketID
         uri = "http://127.0.0.1:\(UInt16(bigEndian: address.sin_port))/"
     }
 
-    deinit { close(fd) }
+    deinit { if fd >= 0 { close(fd) } }
 
     static func code(_ request: String, uri: String, state: String) throws -> String? {
         let lines = request.components(separatedBy: "\r\n")
@@ -112,17 +116,36 @@ final class Callback: @unchecked Sendable {
         return code
     }
 
+    // Only the worker owns the descriptor after wait() starts. Cancellation
+    // signals the worker, never closes a descriptor underneath an active poll.
+    private func readable(_ socket: Int32, until limit: TimeInterval) throws -> Bool {
+        while true {
+            if lock.withLock({ cancelled }) { throw CancellationError() }
+            let remaining = limit - ProcessInfo.processInfo.systemUptime
+            guard remaining > 0 else { return false }
+            var event = pollfd(fd: socket, events: Int16(POLLIN), revents: 0)
+            let status = poll(&event, 1, Int32(min(100, ceil(remaining * 1000))))
+            if status < 0 && errno != EINTR { throw Failure.network }
+            if status > 0 {
+                guard event.revents & Int16(POLLIN) != 0 else { return false }
+                return ProcessInfo.processInfo.systemUptime < limit
+            }
+        }
+    }
+
     private func read(_ client: Int32, state: String) throws -> String? {
         defer { close(client) }
         var option: Int32 = 1
         setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &option, socklen_t(MemoryLayout.size(ofValue: option)))
         var bytes = [UInt8](repeating: 0, count: 8192)
         var offset = 0
-        let deadline = Date().addingTimeInterval(3)
-        while offset < bytes.count && Date() < deadline {
-            var event = pollfd(fd: client, events: Int16(POLLIN), revents: 0)
-            guard poll(&event, 1, 500) > 0 else { return nil }
-            let count = bytes.withUnsafeMutableBytes { recv(client, $0.baseAddress! + offset, $0.count - offset, 0) }
+        let limit = min(deadline, ProcessInfo.processInfo.systemUptime + 3)
+        while offset < bytes.count {
+            guard try readable(client, until: limit) else { return nil }
+            let count = bytes.withUnsafeMutableBytes {
+                recv(client, $0.baseAddress! + offset, $0.count - offset, MSG_DONTWAIT)
+            }
+            if count < 0 && (errno == EAGAIN || errno == EINTR) { continue }
             guard count > 0 else { return nil }
             offset += count
             let request = String(decoding: bytes.prefix(offset), as: UTF8.self)
@@ -131,37 +154,38 @@ final class Callback: @unchecked Sendable {
                 let status = result == nil ? "400 Bad Request" : "200 OK"
                 let response = "HTTP/1.1 \(status)\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\n" +
                     "Referrer-Policy: no-referrer\r\nConnection: close\r\n\r\nReturn to Pronuntia Companion to check sign-in."
-                response.withCString { _ = Darwin.send(client, $0, response.utf8.count, 0) }
+                response.withCString { _ = Darwin.send(client, $0, response.utf8.count, MSG_DONTWAIT) }
                 return result
             }
         }
         return nil
     }
 
+    private func listenForCode(_ listener: Int32, state: String) throws -> String {
+        defer { close(listener) }
+        while try readable(listener, until: deadline) {
+            let client = accept(listener, nil, nil)
+            if client < 0 && (errno == EINTR || errno == EAGAIN) { continue }
+            guard client >= 0 else { throw Failure.network }
+            if let code = try read(client, state: state) { return code }
+        }
+        throw Failure.auth
+    }
+
     func wait(state: String) async throws -> String {
-        try await withTaskCancellationHandler {
+        let listener = lock.withLock {
+            defer { fd = -1 }
+            return fd
+        }
+        guard listener >= 0 else { throw Failure.auth }
+        let code: String = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 DispatchQueue.global().async { [self] in
-                    defer { shutdown(fd, SHUT_RDWR) }
-                    let deadline = Date().addingTimeInterval(180)
-                    while Date() < deadline {
-                        var event = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-                        if poll(&event, 1, 500) == 0 { continue }
-                        let client = accept(fd, nil, nil)
-                        guard client >= 0 else { break }
-                        do {
-                            if let code = try read(client, state: state) {
-                                continuation.resume(returning: code)
-                                return
-                            }
-                        } catch {
-                            continuation.resume(throwing: error)
-                            return
-                        }
-                    }
-                    continuation.resume(throwing: Failure.auth)
+                    continuation.resume(with: Result { try listenForCode(listener, state: state) })
                 }
             }
-        } onCancel: { _ = shutdown(self.fd, SHUT_RDWR) }
+        } onCancel: { self.lock.withLock { self.cancelled = true } }
+        try Task.checkCancellation()
+        return code
     }
 }

@@ -32,14 +32,17 @@ enum Realtime {
     }
 
     private static func failure(_ error: Object?) -> Failure {
-        let code = (error?["code"] ?? error?["type"]) as? String
-        switch code {
+        let type = error?["type"] as? String
+        if type == "authentication_error" { return .auth }
+        switch error?["code"] as? String ?? type {
         case "invalid_api_key", "authentication_error": return .auth
         case "model_not_found", "permission_denied": return .access
         case "insufficient_quota", "billing_hard_limit_reached": return .quota
         case "rate_limit_exceeded": return .busy
         case "server_error": return .service
-        default: return error?["type"] as? String == "invalid_request_error" ? .rejected : .provider
+        default:
+            if type == "invalid_request_error" { return .rejected }
+            return type == "server_error" ? .service : .provider
         }
     }
 

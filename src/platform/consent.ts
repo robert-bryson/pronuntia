@@ -1,5 +1,5 @@
-import { choiceKey, engineChoice, engineKey, nativeKey, reuseKey, type Engine, type StorageArea } from './preferences.ts'
-import { validRevision } from '../extension/native.ts'
+import { choiceKey, engineChoice, engineKey, nativeKey, refuseSetup, reuseKey, selectionFrom, selectionKeys,
+  type Engine, type StorageArea } from './preferences.ts'
 import { isProvider, type Provider } from '../audio/cloud.ts'
 
 export type ConsentStorage = {
@@ -7,26 +7,26 @@ export type ConsentStorage = {
   session: StorageArea & { remove(key: string): Promise<void> }
 }
 
-const pairingKey = 'pronuntia.pairing'
+const legacyPairing = 'pronuntia.pairing'
+const pairingKey = (id: string) => legacyPairing + '.' + id
 type Pairing = { id: string; code: string; provider: Provider }
 type Native = { id: string; provider: Provider; revision: string }
-type Choice = { engine: unknown; id: unknown; reuse: boolean; native?: Partial<Native> }
+type Setup = { engine: 'remote' } | { engine: Provider; code: string } | { engine: Provider; revision: string }
+type Choice = ReturnType<typeof selectionFrom> & { reuse: boolean; native?: Partial<Native> }
 export type Connection = ({ mode: 'native' } & Native | { mode: 'manual' } & Pairing) & { reuse: boolean }
 
-// The selection ID is public. Only privileged extension contexts can read
-// the matching secret. A partial write can never activate a new pairing.
+export function validRevision(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+}
+
+// Session keys are unique per choice. Cleanup from a slow tab must never
+// remove a newer tab's code. Only the public selection ID crosses into a page.
 export function consentStore({ local, session }: ConsentStorage) {
   async function selection(): Promise<Choice> {
-    const raw = await local.get([engineKey, choiceKey, reuseKey, nativeKey])
-    return { engine: raw[engineKey], id: raw[choiceKey], reuse: raw[reuseKey] === true,
-      native: raw[nativeKey] as Partial<Native> | undefined }
-  }
-
-  async function pairing() {
-    const raw = (await session.get([pairingKey]))[pairingKey] as Partial<Pairing> | undefined
-    if (typeof raw?.id === 'string' && typeof raw.code === 'string' && isProvider(raw.provider)) {
-      return { id: raw.id, code: raw.code, provider: raw.provider }
-    }
+    const raw = await local.get(selectionKeys)
+    const choice = selectionFrom(raw)
+    const native = isProvider(choice.engine) ? raw[nativeKey] as Partial<Native> | undefined : undefined
+    return { ...choice, reuse: raw[reuseKey] === true, native }
   }
 
   async function activeConnection(): Promise<Connection | undefined> {
@@ -38,8 +38,12 @@ export function consentStore({ local, session }: ConsentStorage) {
       }
       return
     }
-    const token = await pairing()
-    if (token?.provider === engine && token.id === id) return { mode: 'manual', ...token, reuse }
+    const key = pairingKey(id)
+    const items = await session.get([key, legacyPairing])
+    const token = (items[key] ?? items[legacyPairing]) as Partial<Pairing> | undefined
+    if (token?.provider === engine && token.id === id && typeof token.code === 'string') {
+      return { mode: 'manual', code: token.code, id, provider: engine, reuse }
+    }
   }
 
   async function activePairing() {
@@ -47,70 +51,71 @@ export function consentStore({ local, session }: ConsentStorage) {
     if (value?.mode === 'manual') return value
   }
 
-  async function commitNative(previous: Choice, provider: Provider, revision: string) {
-    if (!validRevision(revision)) return false
-    const before = await selection()
-    if (previous.id !== before.id || previous.engine !== before.engine) return false
-    const id = crypto.randomUUID()
-    await local.set({ ...engineChoice(provider, id), [nativeKey]: { provider, revision, id } })
-    // A change in another tab may already have installed a newer session.
-    // Storage failures here cannot reactivate the old, unmatched pairing.
-    if (previous.id !== undefined && (await pairing().catch(() => undefined))?.id === previous.id) {
-      await forget().catch(() => {})
-    }
-    return (await selection()).id === id
-  }
-
-  async function forget() {
-    await session?.remove(pairingKey)
+  async function forget(id: unknown) {
+    await Promise.all([session.remove(legacyPairing), ...(typeof id === 'string' ? [session.remove(pairingKey(id))] : [])])
   }
 
   async function useLocal() {
-    // Attempt both operations even when one storage area is unavailable.
-    await Promise.all([local.set(engineChoice('local')), forget()])
+    const previous = selection()
+    await Promise.all([local.set(engineChoice('local')), previous.then(value => forget(value.id))])
+  }
+
+  async function refuse(previous: Choice) {
+    await local.set(refuseSetup(previous.id))
+  }
+
+  async function save(previous: Choice, setup: Setup) {
+    const { engine } = setup
+    const id = crypto.randomUUID()
+    async function unchanged() {
+      const current = await selection()
+      return current.engine === previous.engine && current.id === previous.id && current.reset === previous.reset
+    }
+    if (!await unchanged()) return false
+    const updates = engineChoice(engine, id, previous.reset)
+    const native = 'revision' in setup ? { provider: engine, id, revision: setup.revision } : null
+    let saved = false
+    try {
+      if ('code' in setup) {
+        await session.set({ [pairingKey(id)]: { id, code: setup.code, provider: engine } })
+        if (!await unchanged()) return false
+      }
+      await local.set({ ...updates, [nativeKey]: native })
+      saved = true
+      // The write succeeded. A failed readback cannot safely report a failed opt-in.
+      const receipt = await selection().catch(() => undefined)
+      if (!receipt) return 'unverified' as const
+      saved = receipt.id === id && receipt.engine === engine
+      if (saved) await forget(previous.id).catch(() => {})
+      return saved
+    } finally {
+      if (!saved && 'code' in setup) await session.remove(pairingKey(id))
+    }
+  }
+
+  async function commitNative(previous: Choice, provider: Provider, revision: string) {
+    return validRevision(revision) && save(previous, { engine: provider, revision })
   }
 
   async function commit(previous: Choice, engine: Exclude<Engine, 'local'>, code?: string) {
-    const id = crypto.randomUUID()
-    const current = async () => {
-      const choice = await selection()
-      return choice.engine === previous.engine && choice.id === previous.id
-    }
-    if (!await current()) return false
-    if (isProvider(engine)) {
-      if (!code) return false
-      await session.set({ [pairingKey]: { id, code, provider: engine } })
-    }
-    let saved = false
-    try {
-      // Reset can run in another tab while the session write is in progress.
-      if (isProvider(engine) && !await current()) return false
-      await local.set(engineChoice(engine, id))
-      saved = true
-      return true
-    } finally {
-      if (!saved && isProvider(engine) && (await pairing())?.id === id) await forget()
-    }
+    if (engine === 'remote') return save(previous, { engine })
+    return !!code && save(previous, { engine, code })
   }
 
   function onPairingChange(stop: () => void, clearCache?: () => void) {
     local.onChanged?.addListener(changes => {
-      for (const key of [reuseKey, choiceKey, engineKey]) {
+      const changed = (key: string) => {
         const edit = changes[key] as { newValue?: unknown; oldValue?: unknown } | undefined
-        if (edit && edit.newValue !== edit.oldValue) {
-          clearCache?.()
-          break
-        }
+        return edit?.newValue !== edit?.oldValue
       }
-      const change = changes[engineKey] as { newValue?: unknown; oldValue?: unknown } | undefined
-      const choice = changes[choiceKey] as { newValue?: unknown; oldValue?: unknown } | undefined
-      if (change && change.newValue !== change.oldValue) {
-        if (isProvider(change.oldValue) || !isProvider(change.newValue)) stop()
-        if (!isProvider(change.newValue)) void forget().catch(() => {})
-      } else if (choice && choice.oldValue !== choice.newValue) {
-        stop()
-      }
+      if ([reuseKey, choiceKey, engineKey].some(changed)) clearCache?.()
+      const engine = changes[engineKey] as { oldValue?: unknown; newValue?: unknown } | undefined
+      const choice = changes[choiceKey] as { oldValue?: unknown } | undefined
+      if (changed(engineKey)) {
+        if (isProvider(engine?.oldValue) || !isProvider(engine?.newValue)) stop()
+      } else if (changed(choiceKey)) stop()
+      if (changed(choiceKey)) void forget(choice?.oldValue).catch(() => {})
     })
   }
-  return { selection, activePairing, activeConnection, useLocal, commit, commitNative, onPairingChange }
+  return { selection, activePairing, activeConnection, useLocal, refuse, commit, commitNative, onPairingChange }
 }

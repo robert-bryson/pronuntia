@@ -87,6 +87,7 @@ test('settings persist across reloads and reset only the extension keys', async 
   assert.equal(typeof selection, 'string')
   assert.deepEqual(record, {
     pronuntiaPreferences: defaults, 'pronuntia.v1.voice': 'voice:2',
+    'pronuntia.v1.reset': selection, 'pronuntia.v1.grant': null,
     'pronuntia.v1.playback': 'speech', 'pronuntia.v1.speed': 'slow',
     'pronuntia.v1.engine': 'local', 'pronuntia.v1.remoteVoice': '', 'pronuntia.v1.openAIVoice': 'marin',
     'pronuntia.v1.googleVoice': 'en-US-Chirp3-HD-Kore', 'pronuntia.v1.azureVoice': 'en-US-JennyNeural',
@@ -353,4 +354,31 @@ test('OpenAI voice and engine persist independently and reset clears every new f
   assert.equal(store.value.openAIVoice, 'cedar')
   await store.save(defaults)
   assert.deepEqual(await f.reopen(), defaults)
+})
+
+test('a new choice for the same provider interrupts playback and refreshes the gesture ID', async () => {
+  const { area } = observed()
+  await area.set({ 'pronuntia.v1.engine': 'openai', 'pronuntia.v1.choice': 'original' })
+  const seen: string[] = []
+  const store = preferences(area, () => { seen.push(store.value.engine) })
+  await store.load()
+  assert.equal(store.selectionId, 'original')
+  await area.set({ 'pronuntia.v1.choice': 'replacement' })
+  await flush()
+  assert.deepEqual(seen, ['openai', 'local', 'openai'])
+  assert.equal(store.selectionId, 'replacement')
+})
+
+test('an old approval cannot reactivate saved speech after a later reset', async () => {
+  const f = fixture()
+  const store = preferences(f.area, () => {})
+  await store.save(defaults)
+  await store.save({ engine: 'remote' })
+  const stale = f.record
+  await store.save(defaults)
+  await f.area.set({
+    'pronuntia.v1.engine': 'remote', 'pronuntia.v1.grant': stale['pronuntia.v1.grant'],
+    'pronuntia.v1.choice': stale['pronuntia.v1.choice']
+  })
+  assert.equal((await f.reopen()).engine, 'local')
 })

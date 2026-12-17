@@ -1,6 +1,6 @@
 {
   "name": "pronuntia",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "license": "MIT",
   "description": "Listen to scientific names on iNaturalist. Use local English voices by default or opt in to remote speech.",

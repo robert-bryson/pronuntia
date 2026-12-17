@@ -60,12 +60,26 @@ function fixture(socket?: typeof WebSocket, target: Browser = 'firefox') {
       }
     }
   }
+  const runtime = browser.runtime
+  runtime.connect = ({ name }) => {
+    const incoming = hook<(message: unknown) => void>()
+    const outgoing = hook<(message: unknown) => void>()
+    const disconnect = hook<() => void>()
+    onConnect.listener({
+      name, sender: { ...sender, url: runtime.getURL('consent.html#settings') },
+      onMessage: incoming, onDisconnect: disconnect,
+      postMessage(message) { outgoing.listener(structuredClone(message)) },
+      disconnect() { throw Error('Invalid setup port') }
+    })
+    return { name, onMessage: outgoing, onDisconnect: hook(), disconnect: () => disconnect.listener(),
+      postMessage: message => incoming.listener(structuredClone(message)) }
+  }
   class UnexpectedSocket {
     constructor() { state.sockets++; throw Error('Unexpected connection') }
   }
   const host = target === 'firefox' ? { browser } : { chrome: browser }
   runInNewContext(read('background.js', target), {
-    ...host, AbortController, WebSocket: socket ?? UnexpectedSocket, crypto, TextEncoder, setTimeout, clearTimeout, atob, btoa
+    ...host, AbortController, WebSocket: socket ?? UnexpectedSocket, crypto, TextEncoder, setTimeout, clearTimeout, Date, atob, btoa
   })
   async function send(input: unknown, from = sender) {
     const replies: string[] = []
@@ -75,8 +89,8 @@ function fixture(socket?: typeof WebSocket, target: Browser = 'firefox') {
       disconnect() { replies.push('disconnected') },
       postMessage(message) { replies.push((message as { error: string }).error) }
     })
-    receive.listener?.(input)
-    receive.listener?.(input)
+    receive.listener?.({ selectionId: saved[choiceKey], ...input as object })
+    receive.listener?.({ selectionId: saved[choiceKey], ...input as object })
     await flush()
     assert.equal(replies.length, 1)
     return replies[0]
@@ -169,6 +183,7 @@ test('a failed pairing save removes its own code without erasing a newer pairing
 
 // Hold the last step of a successful local handshake until the test releases it.
 function helper(automatic = false) {
+  let currentCode = code
   let release!: (finish: () => Promise<void>) => void
   const ready = new Promise<() => Promise<void>>(resolve => { release = resolve })
   const spoken: unknown[] = []
@@ -187,7 +202,7 @@ function helper(automatic = false) {
         return
       }
       const finish = async () => {
-        const signature = await proof(code, 'server:' + value.provider + ':' + value.challenge)
+        const signature = await proof(currentCode, 'server:' + value.provider + ':' + value.challenge)
         await this.onmessage({ data: signature })
         await flush()
       }
@@ -195,7 +210,8 @@ function helper(automatic = false) {
       else { automatic = true; release(finish) }
     }
   }
-  return { socket: Socket as unknown as typeof WebSocket, ready, spoken }
+  return { socket: Socket as unknown as typeof WebSocket, ready, spoken,
+    restart() { currentCode = crypto.randomUUID().slice(0, 24) } }
 }
 
 test('the paired service, selected engine, tab request and voice must all agree before delivery', async () => {
@@ -209,7 +225,7 @@ test('the paired service, selected engine, tab request and voice must all agree 
       name: 'pronuntia:' + provider, sender, onMessage: receive, onDisconnect: hook(),
       disconnect() { resolve('disconnected') }, postMessage: resolve
     })
-    receive.listener?.({ ...request, voice, reuseAudio: true, ipa: 'tɛst' })
+    receive.listener?.({ selectionId: f.saved[choiceKey], ...request, voice, reuseAudio: true, ipa: 'tɛst' })
   })
   const googleVoice = 'en-US-Chirp3-HD-Puck'
   const azureVoice = 'en-US-AriaNeural'
@@ -242,7 +258,7 @@ test('OpenAI reuse needs opt-in, the same text, rate, voice, session and current
       name: 'pronuntia:openai', sender: from, onMessage: receive, onDisconnect: hook(),
       disconnect() { assert.fail() }, postMessage(message) { resolve(message as { cached?: boolean }) }
     })
-    receive.listener({ ...input, reuseAudio })
+    receive.listener({ ...input, reuseAudio, selectionId: f.saved[choiceKey] })
   })
   await play()
   await play()
@@ -278,6 +294,10 @@ test('OpenAI reuse needs opt-in, the same text, rate, voice, session and current
   }
   assert.ok(!(await play()).cached)
   assert.ok(!(await play()).cached)
+  const sent = peer.spoken.length
+  peer.restart()
+  assert.equal((await play()).error, 'setup')
+  assert.equal(peer.spoken.length, sent, 'a restarted helper cannot authorize a cache hit or receive a name')
   await write(engineChoice('local'))
   assert.equal((await play()).error, 'setup')
 })
@@ -431,7 +451,7 @@ for (const outcome of ['success', 'revoked', 'missed notification', 'reset'] as 
       onMessage: { addListener(fn) { receive = fn } },
       postMessage(message) { replies.push(message) }, disconnect() {}
     })
-    receive(request)
+    receive({ ...request, selectionId: f.saved[choiceKey] })
     const finish = await peer.ready
     if (outcome === 'reset') await f.browser.storage.local.set(engineChoice('local'))
     if (outcome === 'revoked' || outcome === 'missed notification') f.state.allowed = false
@@ -469,7 +489,7 @@ test('invalid, unpaired, disabled and revoked requests stop before any helper co
   const { send, state, session, saved, onRemoved } = fixture()
   assert.equal(await send({ ...request, rate: 2 }), 'provider')
   assert.equal(await send(request), 'setup')
-  Object.assign(saved, engineChoice('local'))
+  Object.assign(saved, engineChoice('openai'))
   session['pronuntia.pairing'] = { id: saved[choiceKey], code, provider: 'openai' }
   state.allowed = true
   saved[engineKey] = 'local'
@@ -505,7 +525,7 @@ test('Firefox setup requires an available voice and explicit permission before s
   }
   await approve()
   assert.equal(state.requests, 1)
-  assert.deepEqual(saved, {})
+  assert.equal(saved[engineKey], undefined)
   assert.match(w.document.querySelector('#result')!.textContent, /Permission denied/)
   state.allowed = true
   await approve()
@@ -562,19 +582,6 @@ function companion(f: ReturnType<typeof fixture>) {
         reply({ kind: 'end', bytes: 6 })
       }
     }
-  }
-  runtime.connect = ({ name }) => {
-    const incoming = hook<(message: unknown) => void>()
-    const outgoing = hook<(message: unknown) => void>()
-    const disconnect = hook<() => void>()
-    f.onConnect.listener({
-      name, sender: { ...sender, url: runtime.getURL('consent.html#openai') },
-      onMessage: incoming, onDisconnect: disconnect,
-      postMessage(message) { outgoing.listener(structuredClone(message)) },
-      disconnect() { throw Error('Invalid setup port') }
-    })
-    return { name, onMessage: outgoing, onDisconnect: hook(), disconnect: () => disconnect.listener(),
-      postMessage: message => incoming.listener(structuredClone(message)) }
   }
   return state
 }
@@ -703,4 +710,164 @@ test('native playback never sends a name if authorization changes during the han
     assert.equal(app.started, 1)
     assert.deepEqual(app.requests, [])
   }
+})
+
+test('a stale final save can never restore cloud speech after Reset', async () => {
+  for (const target of ['native', 'manual', 'remote']) {
+    const f = fixture()
+    const store = consentStore(f.browser.storage)
+    const start = await store.selection()
+    const write = f.browser.storage.local.set
+    f.browser.storage.local.set = async edits => {
+      if (edits[engineKey] !== 'local') await store.useLocal()
+      await write(edits)
+    }
+    const result = target === 'native' ? await store.commitNative(start, 'openai', crypto.randomUUID()) :
+      await store.commit(start, target === 'remote' ? 'remote' : 'google', code)
+    assert.equal(result, false, target)
+    assert.equal(await store.activeConnection(), undefined)
+    assert.equal((await store.selection()).engine, 'local')
+    assert.deepEqual(f.session, {})
+  }
+})
+
+function failReadback(browser: ExtensionAPI) {
+  const write = browser.storage.local.set
+  const read = browser.storage.local.get
+  browser.storage.local.set = async updates => {
+    await write(updates)
+    browser.storage.local.get = async () => {
+      browser.storage.local.get = read
+      throw Error('read interrupted')
+    }
+  }
+}
+
+test('a failed receipt check is distinct from a failed write', async () => {
+  const { browser } = fixture()
+  const store = consentStore(browser.storage)
+  failReadback(browser)
+  assert.equal(await store.commitNative(await store.selection(), 'google', crypto.randomUUID()), 'unverified')
+  assert.equal((await store.activeConnection())?.provider, 'google')
+})
+
+test('setup reports an unverified saved choice without claiming the account is inactive', async t => {
+  const f = await pairing(t, 'firefox', 'google', true)
+  failReadback(f.browser)
+  const button = f.document.querySelector<HTMLButtonElement>('#use-mac')!
+  await button.onclick!.call(button, { isTrusted: true } as PointerEvent)
+  assert.match(f.result.textContent, /saved your choice.*Reopen setup/)
+  assert.equal((await consentStore(f.browser.storage).activeConnection())?.provider, 'google')
+  assert.deepEqual(f.app!.requests, [])
+})
+
+test('an old gesture cannot use a new account or switch transport for the same provider', async () => {
+  const f = fixture()
+  const app = companion(f)
+  f.state.allowed = true
+  const store = consentStore(f.browser.storage)
+  await store.commit(await store.selection(), 'openai', code)
+  const prior = f.saved[choiceKey]
+  await store.commitNative(await store.selection(), 'openai', app.revision)
+  assert.equal(await f.send({ ...request, selectionId: prior }), 'consent')
+  assert.equal(await f.send({ ...request, selectionId: undefined }), 'consent')
+  assert.equal(app.started, 0)
+  assert.deepEqual(app.requests, [])
+})
+
+test('a clip which expires during the native status check cannot be replayed', async t => {
+  t.mock.timers.enable({ apis: ['Date'] })
+  const f = fixture()
+  const app = companion(f)
+  f.state.allowed = true
+  const store = consentStore(f.browser.storage)
+  t.after(() => store.useLocal())
+  await store.commitNative(await store.selection(), 'openai', app.revision)
+  await f.browser.storage.local.set({ [reuseKey]: true })
+  const play = () => f.send({ ...request, reuseAudio: true })
+  await play()
+  app.beforeStatus = () => t.mock.timers.tick(601_000)
+  await play()
+  assert.equal(app.requests.length, 2)
+})
+
+test('a failed private request cannot evict a regular clip, and reuse needs current consent', async t => {
+  const f = fixture()
+  const app = companion(f)
+  f.state.allowed = true
+  const store = consentStore(f.browser.storage)
+  t.after(() => store.useLocal())
+  await store.commitNative(await store.selection(), 'openai', app.revision)
+  await f.browser.storage.local.set({ [reuseKey]: true })
+  const play = (from = sender) => f.send({ ...request, reuseAudio: true }, from)
+  await play()
+  const connect = f.browser.runtime.connectNative
+  f.browser.runtime.connectNative = () => { throw Error('Unavailable') }
+  assert.equal(await play({ ...sender, tab: { incognito: true } }), 'companion')
+  f.browser.runtime.connectNative = connect
+  await play()
+  assert.equal(app.requests.length, 1)
+  // Simulate a delayed storage notification during the local proof.
+  app.beforeStatus = () => { f.saved[reuseKey] = false }
+  await play()
+  assert.equal(app.requests.length, 2)
+})
+
+test('a declined prompt cancels a previous setup without revoking the existing connection', async () => {
+  const f = fixture()
+  const store = consentStore(f.browser.storage)
+  await store.commit(await store.selection(), 'openai', code)
+  const before = await store.selection()
+  await store.refuse(before)
+  assert.equal(await store.commitNative(before, 'google', crypto.randomUUID()), false)
+  assert.equal((await store.activePairing())?.provider, 'openai')
+  assert.ok(await store.commitNative(await store.selection(), 'google', crypto.randomUUID()))
+  assert.equal((await store.activeConnection())?.provider, 'google')
+})
+
+test('late cleanup from a native switch cannot delete a newer pairing', async () => {
+  const f = fixture()
+  const store = consentStore(f.browser.storage)
+  await store.commit(await store.selection(), 'openai', code)
+  const remove = f.browser.storage.session.remove
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  f.browser.storage.session.remove = async key => { await pending; await remove(key) }
+  const first = store.commitNative(await store.selection(), 'openai', crypto.randomUUID())
+  await flush()
+  f.browser.storage.session.remove = remove
+  await store.commit(await store.selection(), 'google', 'new-pairing')
+  release()
+  await first
+  assert.equal((await store.activePairing())?.code, 'new-pairing')
+})
+
+test('provider check reports the requested voice even when the preference changes', async t => {
+  const f = await pairing(t, 'firefox', 'openai', true)
+  const store = consentStore(f.browser.storage)
+  await store.commitNative(await store.selection(), 'openai', f.app!.revision)
+  const connect = f.browser.runtime.connect!
+  f.browser.runtime.connect = options => {
+    f.saved['pronuntia.v1.openAIVoice'] = 'cedar'
+    return connect(options)
+  }
+  const check = f.document.querySelector<HTMLButtonElement>('#test-provider')!
+  await check.onclick!.call(check, { isTrusted: true } as PointerEvent)
+  assert.deepEqual(f.app!.requests, [{ action: 'check', voice: 'cedar' }])
+  assert.match(f.result.textContent, /Cedar/)
+})
+
+test('a terminal provider check stops immediately when another tab selects Local', async t => {
+  const f = await pairing(t, 'chromium')
+  const store = consentStore(f.browser.storage)
+  await store.commit(await store.selection(), 'openai', code)
+  const check = f.document.querySelector<HTMLButtonElement>('#test-provider')!
+  const result = check.onclick!.call(check, { isTrusted: true } as PointerEvent)
+  const complete = await f.ready
+  await store.useLocal()
+  await flush()
+  assert.match(f.result.textContent, /changed/)
+  await complete()
+  await result
+  assert.deepEqual(f.spoken, [])
 })

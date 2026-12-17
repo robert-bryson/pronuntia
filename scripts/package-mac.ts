@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
-import { compileMac, version } from './mac-build.ts'
+import { compileMac, macArch, version } from './mac-build.ts'
 import { identity } from '../src/extension/identity.ts'
 
 if (process.platform !== 'darwin') throw Error('The companion requires a macOS build host.')
@@ -12,9 +12,8 @@ const work = mkdtempSync(join(tmpdir(), 'pronuntia-build-'))
 const output = resolve('dist/macos')
 const app = join(output, 'Pronuntia Companion.app')
 const executable = join(app, 'Contents/MacOS/Pronuntia')
-const arch = process.arch === 'arm64' ? 'arm64' : 'x86_64'
 const certificate = process.env.PRONUNTIA_SIGNING_IDENTITY || '-'
-const name = 'pronuntia-' + version + '-macos-' + arch + '.zip'
+const name = 'pronuntia-' + version + '-macos-' + macArch + '.zip'
 const run = (file: string, args: string[]) => execFileSync('/usr/bin/' + file, args, { stdio: 'inherit' })
 
 try {

@@ -15,30 +15,37 @@ export async function probe(provider: Provider, signal: AbortSignal) {
   return nativeRequest(connect, provider, null, undefined, signal)
 }
 
-export async function authorized(connection: Connection) {
+export async function authorized(connection: Connection): Promise<Connection | undefined> {
   const current = await consent.activeConnection()
-  return current?.id === connection.id && current.provider === connection.provider && current.mode === connection.mode &&
-    (current.mode === 'manual' || (connection.mode === 'native' && current.revision === connection.revision)) &&
-    await permission(current.mode === 'native')
+  if (current?.id !== connection.id || current.provider !== connection.provider) return
+  if (current.mode === 'manual' ? connection.mode !== 'manual' || current.code !== connection.code :
+    connection.mode !== 'native' || current.revision !== connection.revision) return
+  if (await permission(current.mode === 'native')) return current
 }
 
 export async function exchange(connection: Connection, request: Operation, signal: AbortSignal,
-  cached?: () => Reply | undefined): Promise<Result> {
-  const delivery = { request, signal, authorized: () => authorized(connection) }
+  cached?: (current: Connection) => Reply | undefined): Promise<Result> {
+  let current: Connection | undefined
+  const delivery = {
+    request, signal,
+    async authorized() {
+      current = await authorized(connection)
+      return !!current
+    },
+    cached: () => current && cached?.(current)
+  }
   if (connection.mode === 'manual') {
-    const hit = cached?.()
-    if (hit) return hit
     const reply = await relay(connection.code, connection.provider, delivery)
     return reply === 'paired' ? { error: 'setup' } : reply
   }
   if (!await onMac()) return { error: 'companion' }
   const result = await nativeRequest(connect, connection.provider, {
-    ...delivery, revision: connection.revision, cached
+    ...delivery, revision: connection.revision
   })
   if ('revision' in result) return { error: 'protocol' }
   return result
 }
 
 // Options can ask about a provider, never send a speech request on this channel.
-export type Inspection = Result | NativeStatus
+export type Inspection = Extract<Result, { error: string }> | NativeStatus | { ready: true; voice: string }
 export const inspectionPort = 'pronuntia:companion'

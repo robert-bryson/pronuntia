@@ -103,7 +103,7 @@ Start with saved 0.4.0 settings. Change one setting before loading finishes. Con
 
 Versions from 0.4.1 read the 0.4.0 object for settings that have no separate key. The old object never grants remote consent. If you return to 0.4.0, check your settings. That version cannot read the separate keys.
 
-Write only the fields that changed. Each explicit engine choice and Reset also gets a fresh identifier. Keep stored choices and session codes in [the platform layer](src/platform/consent.ts). Reset restores Local, all three voice choices, playback mode, speed, and audio reuse. It clears the pairing, cached clips, and comparisons on the current page.
+Write only the fields that changed. Each explicit engine choice and Reset also gets a fresh identifier. Keep stored choices and session codes in [the platform layer](src/platform/consent.ts). Reset restores Local, the default voices for each engine, playback mode, speed and audio reuse. It clears the pairing, cached clips, and comparisons on the current page.
 
 Test 0.50×, 0.62×, 0.90×, and 1.50× with **Compare voices**. Change the rate during playback. The completed row must keep its original voice and rate. Interrupt a sample. Check that it adds no row. Fail a word, change the rate, and select **Retry**. The request must keep the failed word and rate.
 
@@ -115,19 +115,24 @@ Run `node --test tests/audio.test.ts tests/preferences.test.ts tests/extension.t
 - Check a browser with no remote voices. Check consent, cancellation, and voice loss with simulated remote voices. Verify that page-generated events cannot grant consent or start a remote request.
 - In Firefox, check the optional Website content grant. Deny it, then revoke a previously granted permission. Confirm that playback stops and the selected engine returns to Local after revocation.
 - Pause the helper before it returns its proof. Select **Reset** in another tab. Resume the helper. Check that setup cannot restore a cloud engine and that a pending request sends no text.
-- Fail a save after the session write. Check that the code cannot start speech. Change only the remote browser voice in another tab. Check that an unavailable voice does not use a different provider.
+- Pause the last settings write. Select **Reset** in another tab. Let the write finish. Check that both tabs still use Local. Then change the account while audio starts. Verify that the old request cannot use the new account.
+- Fail a save after the session write. Check that the code cannot start speech. Fail only the read after a successful write. Check that setup asks you to verify the saved choice. Change only the remote browser voice in another tab. Check that an unavailable voice does not use a different provider.
 - Keep test keys and pairing codes synthetic. Avoid real provider calls in CI. Check the helper's origin, challenge, cancellation, and response limits. Do not record keys, codes, or speech text in logs.
 - Keep the standalone helper outside both extensions, the userscript, and Firefox signing files. Run `node pronuntia-speech.mjs google azure` in a terminal in a clean folder. Check that it starts without project dependencies. Redirected output must stop the helper before it shows a code.
-- Test audio reuse with simulated clips. Vary text, voice, rate, pairing, permission, and private browsing status. Disable reuse during a pending check. The old request must never refill the cache. Test the 12-clip, 4 MiB, and 10-minute limits.
+- Test audio reuse with simulated clips. Vary text, voice, rate, pairing, permission, and private browsing status. Disable reuse during a pending check. The old request must never refill the cache. Restart the helper. Verify that a saved clip requires a new pairing. Test the 12-clip, 4 MiB, and 10-minute limits.
 
 ### Test the Mac companion
 
 Use a Mac with the Xcode Command Line Tools and Node.js 24. The build targets macOS 13 and the architecture of the Node process. Run the browser build first. It replaces `dist/`.
 
-1. Run `npm run test:mac`. Swift tests use temporary folders, a memory vault and simulated responses. A separate host runs over real pipes. It has no Keychain or speech client. Keep the [shared provider fixtures](fixtures/provider-contract.json) in step with both implementations.
+1. Run `npm run test:mac`. Swift tests use temporary folders, a memory vault, simulated Keychain operations and simulated responses. A separate host runs over real pipes. It has no Keychain or speech client. Keep the [shared provider fixtures](fixtures/provider-contract.json) in step with both implementations.
 2. Run `npm run test:mac:firefox` on an isolated Mac with stable Firefox in Applications. The test starts a fresh headless profile with a test extension. It creates only `org.pronuntia.fixture.json` under the user's Mozilla native host folder. It refuses to overwrite an existing file and removes its own unchanged file on exit. The host checks its signed Firefox parent. A local server receives a pass or failure code. No account or provider is involved.
 3. Run `npm run package:mac`. Check `dist/macos/SHA256SUMS` from its folder. Extract the ZIP and run `codesign --verify --strict "Pronuntia Companion.app"`. The package command checks that a direct host launch with an unregistered manifest fails.
 4. Follow the [release checks](docs/TESTED.md#checks-before-a-public-release) on an isolated Mac. Use test accounts only with approval. Check locked Keychain access, credential changes, simultaneous Google requests, registration repair and removal. Close Terminal and the app before checking playback.
+
+Run `npm run test:mac -- --coverage` for the Swift unit report. It uses the Xcode command line tools. The report excludes the app window, generated constants, test code, the C header and the host that runs in a separate process. The command removes temporary profiles after the report.
+
+Keep the two file-based Keychain calls in [KeychainAccess.h](companion/macos/KeychainAccess.h). The compiler treats warnings as errors outside these two compatibility functions. Test each credential edit against its original revision. If the app cannot read the record, it must block the edit. Disconnect and reconnect without changing the record. The old Firefox selection must fail before any provider request.
 
 The default signature is ad hoc and the build stays local. Distribution requires a stable Developer ID Application identity. With approval, set `PRONUNTIA_SIGNING_IDENTITY` to that identity for the package command. Verify the timestamp and hardened runtime. Obtain approval before [submitting to Apple for notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). Staple and validate the ticket on the app, then recreate the ZIP and its checksum. Verify the extracted app on another Mac before publication. Do not distribute the test host.
 

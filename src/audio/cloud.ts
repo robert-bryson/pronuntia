@@ -37,6 +37,12 @@ export type Operation = Request | Check
 export type Reply = { pcm: string; firstAudioMs?: number; tokens?: number; cached?: boolean } |
   { error: 'setup' | 'consent' | ProviderError; field?: string; stage?: string; httpStatus?: number }
 export type Result = Reply | { ready: true }
+export type Delivery = {
+  request: Operation
+  signal: AbortSignal
+  authorized(): Promise<boolean>
+  cached?: () => Reply | undefined
+}
 export type Service = (input: Operation, signal: AbortSignal) => Promise<Result>
 
 export function validCheck(value: unknown, provider: Provider): value is Check {

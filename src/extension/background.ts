@@ -40,21 +40,26 @@ if (firefox) api.permissions.onRemoved.addListener(changes => {
   } else if (changes.permissions?.includes('nativeMessaging')) {
     stopAll()
     cache.clear()
-    void consent.selection().then(choice => choice.native && consent.useLocal()).catch(() => {})
+    void consent.selection().then(choice => choice.native ? consent.useLocal() : consent.refuse(choice)).catch(() => {})
   }
 })
 
 async function inspect(input: unknown, signal: AbortSignal): Promise<Inspection> {
-  const { provider, action } = (input ?? {}) as Record<string, unknown>
+  const { provider, action, selectionId } = (input ?? {}) as Record<string, unknown>
   if (!isProvider(provider)) return { error: 'setup' }
-  if (action === 'status') return probe(provider, signal)
+  if (action === 'status') {
+    const result = await probe(provider, signal)
+    return 'revision' in result || 'error' in result ? result : { error: 'protocol' }
+  }
   const current = await consent.activeConnection()
   const settings = await readPreferences(api.storage.local)
-  if (action !== 'check' || current?.mode !== 'native' || current.provider !== provider ||
+  if (action !== 'check' || current?.provider !== provider || current.id !== selectionId ||
       settings?.engine !== provider || !await authorized(current)) return { error: 'consent' }
   const voice = settings[providers[provider].field]
   const result = await exchange(current, { action, voice }, signal)
-  return await authorized(current) ? result : { error: 'consent' }
+  if (!await authorized(current)) return { error: 'consent' }
+  if ('error' in result) return result
+  return 'ready' in result ? { ready: true, voice } : { error: 'protocol' }
 }
 
 async function generate(provider: Provider, input: unknown, signal: AbortSignal, regularTab: boolean): Promise<Reply> {
@@ -62,27 +67,40 @@ async function generate(provider: Provider, input: unknown, signal: AbortSignal,
   const generation = cache.generation
   const pairing = await consent.activeConnection()
   if (pairing?.provider !== provider) return { error: 'setup' }
+  if (!('selectionId' in input) || input.selectionId !== pairing.id) return { error: 'consent' }
   if (!await permission(pairing.mode === 'native') || signal.aborted) return { error: 'consent' }
   const { text, voice, rate, ipa } = input
   // Both the tab and storage must opt in. A concurrent edit invalidates either decision.
   const reuse = provider === 'openai' && regularTab && pairing.reuse && 'reuseAudio' in input && input.reuseAudio === true
   const key = [pairing.mode, pairing.id, pairing.mode === 'native' ? pairing.revision : ''].join('/')
-  const entry = reuse && generation === cache.generation ? cache.lookup(key, input) : undefined
-  const reply = await exchange(pairing, { text, voice, rate, ...(ipa && { ipa }) }, signal,
-    () => entry?.cached && generation === cache.generation ? entry : undefined)
+  // Recheck expiry after the proof. Holding a clip through the handshake can
+  // outlive its ten-minute limit, even if the timer has already removed it.
+  let remember: ((pcm: string) => void) | undefined
+  const reply = await exchange(pairing, { text, voice, rate, ...(ipa && { ipa }) }, signal, current => {
+    if (!reuse || generation !== cache.generation) return
+    if (!current.reuse) {
+      cache.clear()
+      return
+    }
+    const entry = cache.lookup(key, input)
+    if (entry.cached) return entry
+    remember = entry.remember
+  })
   if ('ready' in reply) return { error: 'setup' }
-  if (pairing.mode === 'native') {
-    if ('error' in reply) cache.clear()
-    if (!await authorized(pairing)) return { error: 'consent' }
+  if ('error' in reply && (reply.error === 'replaced' || reply.error === 'missing')) cache.clear()
+  const current = await authorized(pairing)
+  if (!current) return { error: 'consent' }
+  if ('pcm' in reply) {
+    if (reply.cached && (!current.reuse || generation !== cache.generation)) return { error: 'consent' }
+    if (current.reuse && !signal.aborted) remember?.(reply.pcm)
   }
-  if (entry?.remember && 'pcm' in reply && !signal.aborted) entry.remember(reply.pcm)
   return reply
 }
 
 // One cancellable connection per gesture. Closing a panel also stops the helper.
 runtime.onConnect.addListener(port => {
   const provider = port.name.startsWith('pronuntia:') && port.name.slice('pronuntia:'.length)
-  const options = firefox && port.name === inspectionPort && port.sender?.id === runtime.id &&
+  const options = port.name === inspectionPort && port.sender?.id === runtime.id &&
     (port.sender.frameId === undefined || port.sender.frameId === 0) &&
     port.sender.url?.split('#')[0] === runtime.getURL('consent.html')
   if (!options && (!isProvider(provider) || !validSender(port.sender))) return port.disconnect()

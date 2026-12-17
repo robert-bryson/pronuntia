@@ -38,3 +38,13 @@ test('the terminal adapters honor the same provider contract as the Swift compan
   assert.ok(sent[1]!.includes(fixture.openai.request.text))
   assert.equal((await reply as { pcm: string }).pcm, fixture.pcm)
 })
+
+test('the two OpenAI implementations classify absent and unfamiliar error codes consistently', async () => {
+  for (const { detail, expected } of fixture.openai.failures) {
+    const socket = Object.assign(new EventEmitter(), { send() { assert.fail() }, close() {} })
+    const reply = synthesize('fixture', fixture.openai.request, new AbortController().signal,
+      () => socket as unknown as WebSocket)
+    socket.emit('message', JSON.stringify({ type: 'error', error: detail }))
+    assert.deepEqual(await reply, { error: expected, stage: 'connect' })
+  }
+})

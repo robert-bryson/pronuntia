@@ -34,7 +34,7 @@ export function decodeSpeech(pcm: string) {
 }
 
 export function cloudPort(provider: Provider, connect: () => SpeechChannel,
-  preferences: () => { voice: string; reuseAudio: boolean }): SpeechPort {
+  preferences: () => { voice: string; reuseAudio: boolean; selectionId: string | undefined }): SpeechPort {
   let cancel: (() => void) | undefined
   return {
     provider,
@@ -61,7 +61,7 @@ export function cloudPort(provider: Provider, connect: () => SpeechChannel,
         events.failed(reason)
       }
       cancel = cleanup
-      const { voice, reuseAudio } = preferences()
+      const { voice, reuseAudio, selectionId } = preferences()
       // Resume while the click still grants audio activation.
       void context.resume().then(() => {
         if (cancel !== cleanup) return
@@ -92,7 +92,7 @@ export function cloudPort(provider: Provider, connect: () => SpeechChannel,
             events.started({ cached: reply.cached, firstAudioMs: reply.firstAudioMs })
           } catch { failed('provider') }
         })
-        channel.postMessage({ text, rate, voice, reuseAudio, ...(ipa && { ipa }) })
+        channel.postMessage({ text, rate, voice, reuseAudio, selectionId, ...(ipa && { ipa }) })
       }).catch(() => failed('blocked'))
     },
     stop() { cancel?.() }

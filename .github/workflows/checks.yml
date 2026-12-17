@@ -24,7 +24,7 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: npm ci --ignore-scripts
-      - run: npm run test:mac
+      - run: npm run test:mac -- --coverage
       - name: Ensure stable Firefox is installed
         run: test -x /Applications/Firefox.app/Contents/MacOS/firefox || brew install --cask firefox
       - run: npm run test:mac:firefox

@@ -1,12 +1,12 @@
 # Pronuntia implementation roadmap
 
-**0.8.0 is a local preview.** The [release notes](RELEASE.md) describe the optional Firefox companion for macOS. The [engineering review](REVIEW.md) covers the earlier consent and playback fixes. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
+**0.8.1 is a local preview.** The [release notes](RELEASE.md) describe the optional Firefox companion for macOS. The [engineering review](REVIEW.md) covers the consent, credential and playback fixes in 0.8.1. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
 
 ### Progress on December 16, 2026
 
 | Work | Status | Next check |
 | --- | --- | --- |
-| A. Desktop verification | The [test log](TESTED.md) covers the 0.4.0 installations, 0.4.2 List layout, 0.5.0 Firefox test on California poppy, and local tests through 0.8.0. | Run Playwright on a host that can start both browsers. Test 0.8.0 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
+| A. Desktop verification | The [test log](TESTED.md) covers the 0.4.0 installations, 0.4.2 List layout, 0.5.0 Firefox test on California poppy, and local tests through 0.8.1. | Run Playwright on a host that can start both browsers. Test 0.8.1 with the release ID in a clean profile. Check List, offline playback, and network traffic. |
 | B. Reviewed readings | The [listening tool](../CONTRIBUTING.md#compare-two-pronunciations) covers all ten names. Tests exercise reviewed variants in all three builds. | Compare California poppy with a reference on two systems. Keep each proposal out of releases until a reviewer approves it. |
 | C. Recordings | A synthetic WAV exercises validation, packaging, playback fallback, and rollback. | Obtain permission and review the first real clip. Check the installed extensions on the live site. |
 | D. Voice and speed | Implemented and tested. Extensions save local choices. The userscript keeps them for one page. | Retest on a second operating system. |

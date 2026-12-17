@@ -1,8 +1,17 @@
-# Pronuntia 0.8.0
+# Pronuntia 0.8.1
 
 Pronuntia adds a speaker to scientific names on iNaturalist. **Local speech remains the default.** Pronunciations are estimates. There are no approved guides or recordings in this release.
 
-## Changes in 0.8.0
+## Changes in 0.8.1
+
+- **Reset** stops a pending setup in another tab. A request made before an account change cannot use the new account.
+- **Check provider** shows the voice that the service checked. A replay checks the local connection before it uses a saved clip.
+- **Add** cannot overwrite a saved credential. **Replace** and **Remove** check the selected record again. If access fails, unlock your default keychain and select **Retry**.
+- **Cancel** closes the temporary Google sign-in port. A slow connection cannot extend the three-minute limit.
+
+**Upgrading from 0.8.0** keeps the existing registration if the app stays at the same path. After a move, a new registration or an account change, select **Use Mac companion** again. If setup cannot verify a saved choice, reopen setup. Check the engine before playback.
+
+## Mac companion introduced in 0.8.0
 
 - On macOS, Firefox can start **Pronuntia Companion** when you select a cloud voice. Save a provider in Keychain and close the window. You can leave Terminal closed.
 - **Check companion** verifies the local connection. **Check provider** checks the selected voice online. Neither sends a name or requests audio.
@@ -23,14 +32,14 @@ Keep the previous release in a separate folder. On macOS, run `shasum -a 256 -c 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. If you rebuilt the installed folder, select **Reload** on the Pronuntia card. Go to step 5.
 3. If a previous temporary XPI is active, select **Remove** on its card.
-4. Select **Load Temporary Add-on…**. Choose `pronuntia-0.8.0-firefox.xpi` or `dist/firefox/manifest.json`.
+4. Select **Load Temporary Add-on…**. Choose `pronuntia-0.8.1-firefox.xpi` or `dist/firefox/manifest.json`.
 5. Reload your iNaturalist tabs. Check the engine under **Voice and speed**.
 
 The XPI is unsigned. Firefox removes [temporary extensions](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) on restart. Select **Remove** on the debugging page to remove it sooner.
 
 ### Chrome or Edge
 
-1. Extract `pronuntia-0.8.0-chromium.zip` to a permanent folder.
+1. Extract `pronuntia-0.8.1-chromium.zip` to a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions`.
 3. Enable **Developer mode**. For an update in the same folder, select **Reload** on the extension card. For a new installation, select **Load unpacked** and choose the folder containing `manifest.json`.
 4. Reload your iNaturalist tabs.
@@ -76,7 +85,9 @@ Use stable desktop Firefox and macOS 13 or later. The app is separate from the X
 
 Google requests the [Cloud Platform scope](https://docs.cloud.google.com/text-to-speech/docs/reference/rest/v1/text/synthesize#authorization-scopes). It can grant broad access to your cloud resources. Pronuntia uses it for Text-to-Speech. The app renews access with a refresh token. Some [test grants expire after seven days](https://developers.google.com/identity/protocols/oauth2#expiration). Use **Sign in again** if renewal fails.
 
-If the local check fails, open the app, check the registration and unlock your login keychain. Select **Replace** or **Sign in again** to change the account. Confirm the new account in Firefox with **Use Mac companion**. To switch to a terminal connection, select **Terminal helper** and pair it below.
+If the local check fails, open the app. Check that it shows **Registered for Firefox**. Unlock your default keychain. Select **Retry** if the app shows an access error.
+
+To change accounts, select **Replace** or **Sign in again**. Confirm the account in Firefox with **Use Mac companion**. To use the terminal instead, select **Terminal helper**. Then follow the steps below.
 
 #### Terminal helper for Firefox and Chromium
 
@@ -98,7 +109,7 @@ If you use the Google Cloud CLI, you can run `GOOGLE_ACCESS_TOKEN="$(gcloud auth
 
 Pair each time you switch providers, reload the extension, or restart the browser or helper. While the same helper runs, use the same code. A helper restart changes the code. If pairing fails, check that your terminal lists the selected service.
 
-**Reuse OpenAI audio** is optional and off by default. It keeps up to 12 clips or 4 MiB of encoded audio in memory for up to 10 minutes. A **Cached** result avoids a new provider request. Turn reuse off to clear the clips. **Reset** also clears the pairing and comparison results on this page.
+**Reuse OpenAI audio** is optional and off by default. It keeps up to 12 clips or 4 MiB of encoded audio in memory for up to 10 minutes. A **Cached** result requires a local check. Keep the terminal helper running if you use it. The check sends no text to OpenAI. Turn reuse off to clear the clips. **Reset** also clears the pairing and comparison results on this page.
 
 ## Update or remove the Mac app
 
@@ -108,4 +119,4 @@ Pair each time you switch providers, reload the extension, or restart the browse
 
 ## Restore a previous version
 
-The preview has no automatic updater. Select **Local** and remove the current extension. Load the previous files and reload iNaturalist. Check the engine, voice and speed before playback. For cloud speech in 0.7.0, start the matching terminal helper and pair again.
+The preview has no automatic updater. Select **Local**. If you use the Mac app, select **Disconnect** in the current app before you replace it with an older version. Remove the current extension. Load the previous files and reload iNaturalist. Check the engine, voice and speed before playback. For cloud speech in 0.7.0, start the matching terminal helper and pair again.

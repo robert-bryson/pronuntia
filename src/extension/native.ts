@@ -1,7 +1,8 @@
-import { maxBytes, type Provider, type Result, type Reply, type Operation } from '../audio/cloud.ts'
+import { maxBytes, type Provider, type Result, type Reply, type Delivery } from '../audio/cloud.ts'
 import { providerError } from '../audio/errors.ts'
 import { decodeSpeech } from '../audio/pcm.ts'
 import { identity } from './identity.ts'
+import { validRevision } from '../platform/consent.ts'
 
 export type NativePort = {
   onMessage: { addListener(receive: (message: unknown) => void): void }
@@ -11,19 +12,34 @@ export type NativePort = {
 }
 
 export const chunkBytes = 192 * 1024
-export function validRevision(value: unknown): value is string {
-  return typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
-}
 export type NativeStatus = { revision: string }
-type Delivery = {
-  signal: AbortSignal
-  revision: string
-  request: Operation
-  authorized(): Promise<boolean>
-  cached?: () => Reply | undefined
+type NativeDelivery = Delivery & { revision: string }
+
+// Each port owns its partial clip. Only the last chunk may be short, so the
+// concatenated base64 has no internal padding. No partial output escapes.
+function clipAssembler() {
+  const chunks: string[] = []
+  let bytes = 0
+  return (m: Record<string, unknown>): Reply | undefined => {
+    if (m.kind === 'chunk') {
+      if (m.index !== chunks.length || typeof m.data !== 'string' || !m.data ||
+          m.data.length > chunkBytes / 3 * 4 || bytes !== chunks.length * chunkBytes) return { error: 'protocol' }
+      const data = atob(m.data)
+      if (btoa(data) !== m.data || !data.length || data.length % 2 || bytes + data.length > maxBytes) return { error: 'protocol' }
+      bytes += data.length
+      chunks.push(m.data)
+      return
+    }
+    if (m.kind !== 'end' || !bytes || m.bytes !== bytes) return { error: 'protocol' }
+    const pcm = chunks.join('')
+    try { decodeSpeech(pcm) } catch { return { error: 'audio' } }
+    const ms = m.firstAudioMs
+    return typeof ms === 'number' && Number.isInteger(ms) && ms >= 0 && ms <= 20000
+      ? { pcm, firstAudioMs: ms } : { pcm }
+  }
 }
 
-export function nativeRequest(connect: (name: string) => NativePort, provider: Provider, delivery: Delivery | null,
+export function nativeRequest(connect: (name: string) => NativePort, provider: Provider, delivery: NativeDelivery | null,
   host = identity.host, statusSignal?: AbortSignal): Promise<Result | NativeStatus> {
   return new Promise(resolve => {
     const signal = delivery?.signal ?? statusSignal
@@ -31,8 +47,7 @@ export function nativeRequest(connect: (name: string) => NativePort, provider: P
     const header = { v: 1, id: crypto.randomUUID(), provider }
     let port: NativePort
     let stage: 'status' | 'authorizing' | 'result' | 'closed' = 'status'
-    const chunks: string[] = []
-    let bytes = 0
+    const append = clipAssembler()
     const timeout = setTimeout(() => finish({ error: 'providerTimeout' }), delivery ? 23000 : 4500)
     function finish(reply: Result | NativeStatus) {
       if (stage === 'closed') return
@@ -74,21 +89,8 @@ export function nativeRequest(connect: (name: string) => NativePort, provider: P
         if ('action' in delivery.request) {
           return m.kind === 'ready' ? finish({ ready: true }) : invalid()
         }
-        if (m.kind === 'chunk') {
-          if (m.index !== chunks.length || typeof m.data !== 'string' || !m.data ||
-              m.data.length > chunkBytes / 3 * 4 || bytes !== chunks.length * chunkBytes) return invalid()
-          const data = atob(m.data)
-          if (btoa(data) !== m.data || !data.length || data.length % 2 || bytes + data.length > maxBytes) return invalid()
-          bytes += data.length
-          chunks.push(m.data)
-          return
-        }
-        if (m.kind !== 'end' || !bytes || m.bytes !== bytes) return invalid()
-        const pcm = chunks.join('')
-        try { decodeSpeech(pcm) } catch { return finish({ error: 'audio' }) }
-        const ms = m.firstAudioMs
-        finish(typeof ms === 'number' && Number.isInteger(ms) && ms >= 0 && ms <= 20000
-          ? { pcm, firstAudioMs: ms } : { pcm })
+        const reply = append(m)
+        if (reply) finish(reply)
       } catch { invalid() }
     }
     // Other port events can close the request during the permission check.

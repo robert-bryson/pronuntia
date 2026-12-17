@@ -2,19 +2,28 @@ import Foundation
 
 struct Speech {
     let vault: Vault
+    let registration: Registration?
     let lock: AccountLock
     let send: SendHTTP
 
-    init(vault: Vault, lock: AccountLock = AccountLock(), send: @escaping SendHTTP = Transport.send) {
+    init(vault: Vault, registration: Registration? = nil, lock: AccountLock = AccountLock(),
+         send: @escaping SendHTTP = Transport.send) {
         self.vault = vault
+        self.registration = registration
         self.lock = lock
         self.send = send
     }
 
+    private func boundRevision(_ item: Credential) throws -> String {
+        try registration?.revision(item.revision) ?? item.revision
+    }
+
+    func revision(_ provider: Provider) throws -> String { try boundRevision(vault.load(provider)) }
+
     func perform(_ provider: Provider, revision: String, op: Operation) async throws -> Output {
         func load() throws -> Credential {
             let item = try vault.load(provider)
-            guard item.revision == revision else { throw Failure.replaced }
+            guard try boundRevision(item) == revision else { throw Failure.replaced }
             try item.validate(provider)
             return item
         }
@@ -25,19 +34,18 @@ struct Speech {
             case .openai:
                 result = try await Realtime.run(key: item.secret, op: op, authorize: { _ = try load() })
             case .azure:
-                result = try await rest(provider, item, op)
+                result = try await azure(op, region: item.location, key: item.secret)
             case .google:
                 let token = try await lock.withLock {
                     let record = try load()
                     let tokens = try await OAuth.refresh(record, send: send)
                     if let rotated = tokens.refresh, rotated != record.secret {
-                        try vault.save(Credential(secret: rotated, location: record.location, clientID: record.clientID,
-                                                  clientSecret: record.clientSecret, revision: revision), for: .google)
+                        try vault.save(record.renewed(with: rotated), for: .google, replacing: record.revision)
                     }
                     return tokens.access
                 }
                 _ = try load()
-                result = try await rest(provider, item, op, token: token)
+                result = try await google(op, project: item.location, token: token)
             }
             // An account can be removed or replaced while the provider responds.
             _ = try load()
@@ -45,64 +53,73 @@ struct Speech {
         }
     }
 
-    private func rest(_ provider: Provider, _ item: Credential, _ op: Operation, token: String = "") async throws -> Output {
-        let google = provider == .google
-        let checking = op.text == nil
-        let url = google ?
-            "https://texttospeech.googleapis.com/v1/" + (checking ? "voices?languageCode=en-US" : "text:synthesize") :
-            "https://\(item.location).tts.speech.microsoft.com/cognitiveservices/" + (checking ? "voices/list" : "v1")
-        guard let endpoint = URL(string: url) else { throw Failure.rejected }
-        var req = URLRequest(url: endpoint)
-        if google {
-            req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-            req.setValue(item.location, forHTTPHeaderField: "x-goog-user-project")
-        } else {
-            req.setValue(item.secret, forHTTPHeaderField: "Ocp-Apim-Subscription-Key")
-            req.setValue("Pronuntia", forHTTPHeaderField: "User-Agent")
-        }
-        if let text = op.text {
-            req.httpMethod = "POST"
-            if google {
-                var input: Object = ["text": text]
-                if let ipa = op.ipa {
-                    input["customPronunciations"] = ["pronunciations": [[
-                        "phrase": text, "phoneticEncoding": "PHONETIC_ENCODING_IPA", "pronunciation": ipa
-                    ]]]
-                }
-                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                req.httpBody = try JSONSerialization.data(withJSONObject: [
-                    "input": input, "voice": ["languageCode": "en-US", "name": op.voice],
-                    "audioConfig": ["audioEncoding": "LINEAR16", "speakingRate": op.rate, "sampleRateHertz": Build.sampleRate]
-                ] as Object)
-            } else {
-                req.setValue("application/ssml+xml", forHTTPHeaderField: "Content-Type")
-                req.setValue("raw-24khz-16bit-mono-pcm", forHTTPHeaderField: "X-Microsoft-OutputFormat")
-                let escaped = text.replacingOccurrences(of: "&", with: "&amp;")
-                let phrase = op.ipa.map { "<phoneme alphabet=\"ipa\" ph=\"\($0)\">\(escaped)</phoneme>" } ?? escaped
-                let markup = "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\">" +
-                    "<voice name=\"\(op.voice)\"><prosody rate=\"\(op.rate)\">\(phrase)</prosody></voice></speak>"
-                req.httpBody = Data(markup.utf8)
-            }
-        }
+    private func response(_ request: URLRequest, limit: Int) async throws -> Response {
         try Task.checkCancellation()
-        let max = checking ? 4 * 1024 * 1024 : google ? 4 * Build.maxBytes / 3 + 16384 : Build.maxBytes
-        let response = try await send(req, max)
+        let response = try await send(request, limit)
         guard (200..<300).contains(response.status) else { throw Transport.error(response.status) }
-        if checking {
-            let json = try JSONSerialization.jsonObject(with: response.body)
-            let list: Any? = google ? (json as? Object)?["voices"] : json
-            guard let voices = list as? [Object] else { throw Failure.invalidProtocol }
-            guard voices.contains(where: { $0[google ? "name" : "ShortName"] as? String == op.voice })
-            else { throw Failure.voice }
-            return .ready
+        return response
+    }
+
+    private func checkVoice(_ request: URLRequest, voice: String, field: String, list: String? = nil) async throws -> Output {
+        let reply = try await response(request, limit: 4 * 1024 * 1024)
+        guard let json = try? JSONSerialization.jsonObject(with: reply.body) else { throw Failure.invalidProtocol }
+        let items: Any?
+        if let list { items = (json as? Object)?[list] } else { items = json }
+        guard let voices = items as? [Object] else { throw Failure.invalidProtocol }
+        let names = voices.compactMap { $0[field] as? String }
+        guard names.count == voices.count else { throw Failure.invalidProtocol }
+        guard names.contains(voice) else { throw Failure.voice }
+        return .ready
+    }
+
+    private func google(_ op: Operation, project: String, token: String) async throws -> Output {
+        let path = op.text == nil ? "voices?languageCode=en-US" : "text:synthesize"
+        guard let endpoint = URL(string: "https://texttospeech.googleapis.com/v1/" + path) else { throw Failure.rejected }
+        var req = URLRequest(url: endpoint)
+        req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        req.setValue(project, forHTTPHeaderField: "x-goog-user-project")
+        guard let text = op.text else {
+            return try await checkVoice(req, voice: op.voice, field: "name", list: "voices")
         }
-        if google {
-            guard let encoded = try? object(response.body)["audioContent"] as? String,
-                  let wave = Data(base64Encoded: encoded), wave.base64EncodedString() == encoded else { throw Failure.audio }
-            return .audio(try Self.wavPCM(wave))
+        var input: Object = ["text": text]
+        if let ipa = op.ipa {
+            input["customPronunciations"] = ["pronunciations": [[
+                "phrase": text, "phoneticEncoding": "PHONETIC_ENCODING_IPA", "pronunciation": ipa
+            ]]]
         }
-        guard response.mime == "audio/pcm" || response.mime == "application/octet-stream" else { throw Failure.audio }
-        return .audio(try checkedAudio(response.body))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: [
+            "input": input, "voice": ["languageCode": "en-US", "name": op.voice],
+            "audioConfig": ["audioEncoding": "LINEAR16", "speakingRate": op.rate, "sampleRateHertz": Build.sampleRate]
+        ] as Object)
+        let reply = try await response(req, limit: 4 * Build.maxBytes / 3 + 16384)
+        guard let encoded = try? object(reply.body)["audioContent"] as? String,
+              let wave = Data(base64Encoded: encoded), wave.base64EncodedString() == encoded else { throw Failure.audio }
+        return .audio(try Self.wavPCM(wave))
+    }
+
+    private func azure(_ op: Operation, region: String, key: String) async throws -> Output {
+        let path = op.text == nil ? "voices/list" : "v1"
+        guard let endpoint = URL(string: "https://\(region).tts.speech.microsoft.com/cognitiveservices/" + path)
+        else { throw Failure.rejected }
+        var req = URLRequest(url: endpoint)
+        req.setValue(key, forHTTPHeaderField: "Ocp-Apim-Subscription-Key")
+        req.setValue("Pronuntia", forHTTPHeaderField: "User-Agent")
+        guard let text = op.text else {
+            return try await checkVoice(req, voice: op.voice, field: "ShortName")
+        }
+        req.httpMethod = "POST"
+        req.setValue("application/ssml+xml", forHTTPHeaderField: "Content-Type")
+        req.setValue("raw-24khz-16bit-mono-pcm", forHTTPHeaderField: "X-Microsoft-OutputFormat")
+        let escaped = text.replacingOccurrences(of: "&", with: "&amp;")
+        let phrase = op.ipa.map { "<phoneme alphabet=\"ipa\" ph=\"\($0)\">\(escaped)</phoneme>" } ?? escaped
+        let markup = "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\">" +
+            "<voice name=\"\(op.voice)\"><prosody rate=\"\(op.rate)\">\(phrase)</prosody></voice></speak>"
+        req.httpBody = Data(markup.utf8)
+        let reply = try await response(req, limit: Build.maxBytes)
+        guard reply.mime == "audio/pcm" || reply.mime == "application/octet-stream" else { throw Failure.audio }
+        return .audio(try checkedAudio(reply.body))
     }
 
     // Google LINEAR16 is a RIFF file. Skip optional chunks and their alignment byte.

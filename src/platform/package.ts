@@ -3,7 +3,7 @@ import { mediaPort } from '../audio/media.ts'
 import { cloudPort } from '../audio/pcm.ts'
 import { providers, type Provider } from '../audio/cloud.ts'
 import type { SpeechChannel } from '../extension/api.ts'
-import type { Preferences, StorageArea } from './preferences.ts'
+import type { PreferenceStore, StorageArea } from './preferences.ts'
 
 declare const __CATALOG__: Catalog
 declare const __HAS_MEDIA__: boolean
@@ -37,9 +37,10 @@ export const remoteAccess = __EXTENSION__ ? {
     if (await runtime().sendMessage(message) !== true) throw Error('Settings unavailable')
   },
   async allowed() { return !__FIREFOX__ || await runtime().sendMessage('pronuntia:check-consent') === true },
-  cloud: (provider: Provider, preferences: () => Readonly<Preferences>) =>
+  cloud: (provider: Provider, store: PreferenceStore) =>
     cloudPort(provider, () => runtime().connect({ name: 'pronuntia:' + provider }), () => ({
-      voice: preferences()[providers[provider].field], reuseAudio: provider === 'openai' && preferences().reuseAudio
+      selectionId: store.selectionId, voice: store.value[providers[provider].field],
+      reuseAudio: provider === 'openai' && store.value.reuseAudio
     }))
 } : undefined
 export const media = __HAS_MEDIA__ ? mediaPort(file => chrome.runtime.getURL(file)) : null

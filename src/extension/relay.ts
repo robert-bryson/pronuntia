@@ -1,7 +1,5 @@
 import { providerError } from '../audio/errors.ts'
-import { maxBytes, proof, relayPort, type Operation, type Provider, type Result } from '../audio/cloud.ts'
-
-type Delivery = { request: Operation; signal: AbortSignal; authorized(): Promise<boolean> }
+import { maxBytes, proof, relayPort, type Delivery, type Provider, type Result } from '../audio/cloud.ts'
 
 // Pairing has no payload. Sending a name requires a fresh permission check.
 export function relay(code: string, provider: Provider, delivery: Delivery | null,
@@ -42,6 +40,8 @@ export function relay(code: string, provider: Provider, delivery: Delivery | nul
           stage = 'checking'
           if (!await delivery.authorized()) return finish({ error: 'consent' })
           if (delivery.signal.aborted || socket.readyState !== WebSocket.OPEN) return fail()
+          const hit = delivery.cached?.()
+          if (hit) return finish(hit)
           stage = 'response'
           socket.send(JSON.stringify(delivery.request))
         } else if (stage === 'response') {
