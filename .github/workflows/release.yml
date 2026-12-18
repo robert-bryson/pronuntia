@@ -2,12 +2,18 @@ name: Tagged release
 on:
   push:
     tags: ['v*.*.*']
+  # A manual run compares the current package with its published release.
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
+    if: github.event_name != 'push' || !github.event.deleted
     uses: ./.github/workflows/checks.yml
+    with:
+      verify_published: ${{ github.event_name == 'workflow_dispatch' }}
   release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -34,10 +40,7 @@ jobs:
           echo "$VERIFIED_DIGEST  SHA256SUMS" | sha256sum -c -
           sha256sum -c SHA256SUMS
           diff -u <(cut -c67- SHA256SUMS | sort) <(find . -mindepth 1 -maxdepth 1 ! -name SHA256SUMS | cut -c3- | sort)
-      - name: Publish reviewed tag
+      - name: Publish or verify reviewed tag
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" dist/release/* \
-            --verify-tag --target "$GITHUB_SHA" --title "Pronuntia $GITHUB_REF_NAME" \
-            --notes-file docs/RELEASE.md
+        run: node scripts/release.ts publish

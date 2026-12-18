@@ -162,7 +162,15 @@ The speech report includes elapsed time and, when available, time to the first a
 6. Update the [release notes](docs/RELEASE.md) and test log.
 7. Verify all files with `shasum -a 256 -c SHA256SUMS` in `dist/release/`.
 
-Keep the repository local until the owner approves publication. On GitHub, restrict who can push release tags. A tag that matches the package version with a leading `v` starts the release workflow. Pull request checks have read access. Only the publication job has write access. It rebuilds the files and compares the checksum list, file names, and file digests with the verified build. It publishes only `dist/release/`. The workflow does not sign extensions or submit them to a store.
+### Publish or verify a release
+
+Restrict who can push release tags. After approval, push a tag that matches the package version with a leading `v`. The [Tagged release workflow](.github/workflows/release.yml) runs the checks on Linux and macOS. Only the publication job has write access. It rebuilds `dist/release/` and compares the file names and SHA-256 checksums with the verified build. The workflow does not sign extensions or submit them to a store.
+
+- If the tag has no release, the job publishes the verified files and release notes.
+- If the release exists, the job checks each expected file against its GitHub digest. A match leaves the release, notes and extra downloads such as the Mac source kit unchanged.
+- If a file is missing, incomplete or different, investigate before publishing a correction. The workflow never replaces an asset or publishes an existing draft.
+
+To check an existing release, select **Actions → Tagged release → Run workflow** on a branch that builds the same version and files. The manual run has read access only. It fails if the published release is missing. For a local check, run `npm run package` and then `GITHUB_REPOSITORY=robert-bryson/pronuntia node scripts/release.ts verify` with an authenticated GitHub CLI.
 
 ### Prepare Firefox signing files locally
 

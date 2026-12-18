@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_call:
+    inputs:
+      verify_published:
+        description: Compare the package with the published release without writing to GitHub
+        type: boolean
+        default: false
     outputs:
       release_digest:
         description: SHA-256 of the verified release checksum file
@@ -59,3 +64,8 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           echo "digest=$(sha256sum SHA256SUMS | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Verify published release assets
+        if: inputs.verify_published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.ts verify
