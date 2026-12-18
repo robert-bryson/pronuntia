@@ -1,6 +1,13 @@
-# Pronuntia 0.8.1
+# Pronuntia 0.8.2
 
 Pronuntia adds a speaker to scientific names on iNaturalist. **Local speech remains the default.** Pronunciations are estimates. There are no approved guides or recordings in this release.
+
+## Changes in 0.8.2
+
+- Look for the orange poppy and sound waves in the extension manager.
+- Open **Setup and helper downloads** from the extension settings for the optional cloud instructions.
+- The Firefox package uses Firefox 142 or later for the built-in data consent controls.
+- Local speech still needs no account or companion. The files below are for manual installation. Keep only one copy active.
 
 ## Changes in 0.8.1
 
@@ -32,14 +39,14 @@ Keep the previous release in a separate folder. On macOS, run `shasum -a 256 -c 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. If you rebuilt the installed folder, select **Reload** on the Pronuntia card. Go to step 5.
 3. If a previous temporary XPI is active, select **Remove** on its card.
-4. Select **Load Temporary Add-on…**. Choose `pronuntia-0.8.1-firefox.xpi` or `dist/firefox/manifest.json`.
+4. Select **Load Temporary Add-on…**. Choose `pronuntia-0.8.2-firefox.xpi` or `dist/firefox/manifest.json`.
 5. Reload your iNaturalist tabs. Check the engine under **Voice and speed**.
 
 The XPI is unsigned. Firefox removes [temporary extensions](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) on restart. Select **Remove** on the debugging page to remove it sooner.
 
 ### Chrome or Edge
 
-1. Extract `pronuntia-0.8.1-chromium.zip` to a permanent folder.
+1. Extract `pronuntia-0.8.2-chromium.zip` to a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions`.
 3. Enable **Developer mode**. For an update in the same folder, select **Reload** on the extension card. For a new installation, select **Load unpacked** and choose the folder containing `manifest.json`.
 4. Reload your iNaturalist tabs.
@@ -57,7 +64,7 @@ Create or replace the script in your userscript manager with the complete `pronu
 
 ## Enable an optional engine
 
-Open **Voice and speed → Speech engine**. The extensions remember your engine and a voice for each engine. Remote providers receive the text you play. For remote speech in Firefox, use desktop Firefox 140 or later. Allow **Website content** if prompted. You can decline and continue with Local.
+Open **Voice and speed → Speech engine**. The extensions remember your engine and a voice for each engine. Remote providers receive the text you play. For remote speech in Firefox, use desktop Firefox 142 or later. Allow **Website content** if prompted. You can decline and continue with Local.
 
 **Browser voices.** Select **Remote · browser voices**. If the browser lists a remote English voice, select **Allow remote voices**. In the Firefox extension, first select **Continue in Firefox**. Return to iNaturalist, choose a voice, and select **Replay**.
 

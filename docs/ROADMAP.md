@@ -1,8 +1,8 @@
 # Pronuntia implementation roadmap
 
-**0.8.1 is a local preview.** The [release notes](RELEASE.md) describe the optional Firefox companion for macOS. The [engineering review](REVIEW.md) covers the consent, credential and playback fixes in 0.8.1. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
+**[0.8.1](https://github.com/robert-bryson/pronuntia/releases/tag/v0.8.1) is the manual download.** The [0.8.2 candidate](../store/README.md) includes files for Firefox Add-ons and the Chrome Web Store. The [release notes](RELEASE.md) describe the optional Firefox companion for macOS. The [engineering review](REVIEW.md) covers the consent, credential and playback fixes in 0.8.1. The 0.2 and 0.3 content milestones still need human approval. No reviewed guide or recording ships today.
 
-### Progress on December 16, 2026
+### Progress on December 18, 2026
 
 | Work | Status | Next check |
 | --- | --- | --- |
@@ -14,7 +14,7 @@
 | Firefox on macOS | The [0.8.0 companion](PLAN-0.8.0.md) builds locally. The Swift test host returned a full clip through pipes. | Verify a real Firefox launch, Keychain access and a signed restart with Terminal and the app window closed. |
 | Speech quality | Two installed voices completed California poppy. The comparison panel covers ten names. | Repeat in installed browsers on two systems. Compare audible endings, stress, and start delay. |
 | Firefox signing | [Local preparation](../CONTRIBUTING.md#prepare-firefox-signing-files-locally) produces verified source and unsigned archives. | Get approval before external submission. |
-| E. Distribution | The release workflow checks the new build against the verified checksum list. Test results and open checks are documented. | Finish the release checks before creating a remote, pushing a tag, or publishing. |
+| E. Distribution | The release workflow checks the new build against the verified checksum list. Test results and open checks are documented. | Check the store packages, publisher disclosures and reviewer access before submission. Replace the manual buttons when the listings are live. |
 
 ## Release order
 

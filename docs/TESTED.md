@@ -1,5 +1,18 @@
 # Pronuntia test log
 
+## 0.8.2 store candidate
+
+December 18, 2026. Local checks used Node.js 24.22.3 and npm 11.21.3 on Apple silicon.
+
+| Check | Result |
+| --- | --- |
+| Packaging | Firefox lint reported zero errors, warnings and notices. A fresh dependency install in the extracted reviewer source reproduced every file in the unsigned XPI and Chromium ZIP. The release, signing and store checksums passed. |
+| Images | The in-app browser ran the built content script on illustrated sample pages with simulated voices and storage. The speaker, slower replay, practice controls, settings and close action worked. We checked three 1280 × 800 screenshots and both Chrome tiles. |
+| Review simulator | The local helper accepted simulated Firefox and Chrome extension origins. It rejected a wrong code. It returned distinct tones for the three providers. No provider received a request. |
+| Browser launch | In the local sandbox, Playwright Chromium and Firefox exited with `SIGABRT` before navigation. See the [Checks workflow](https://github.com/robert-bryson/pronuntia/actions/workflows/checks.yml) for independent browser runs. |
+
+These checks cannot verify signed installation, provider billing, live remote pronunciation or the sound of each user's local voice. No store submission was made during preparation.
+
 ## 0.8.1 local preview
 
 December 16, 2026. Tests ran on Apple silicon with Node.js 24.22.3. The working tree was clean at `4c4306b`. All 279 original Node tests passed. New tests exposed faults in consent, account selection, audio reuse and cancellation.

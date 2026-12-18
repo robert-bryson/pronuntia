@@ -1,9 +1,9 @@
 {
   "name": "pronuntia",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "private": true,
   "license": "MIT",
-  "description": "Listen to scientific names on iNaturalist. Use local English voices by default or opt in to remote speech.",
+  "description": "Hear scientific names on iNaturalist. Slow down or practice one word at a time with a local English voice.",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -15,6 +15,8 @@
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-include=\"scripts/**/*.ts\" --test-coverage-include=\"tools/speech/**/*.ts\" tests/*.test.ts",
     "build": "node scripts/build.ts",
     "listen": "node scripts/listen.ts",
+    "prepare:stores": "npm run prepare:firefox && node scripts/prepare-stores.ts",
+    "review:voices": "node tools/store/review-voices.ts",
     "prepare:firefox": "npm run package && node scripts/prepare-firefox.ts",
     "test:mac": "node scripts/test-companion.ts",
     "test:mac:firefox": "node scripts/test-firefox-mac.ts",

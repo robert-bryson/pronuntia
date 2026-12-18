@@ -1,58 +1,46 @@
-# Pronuntia
+# <img src="src/icons/48.png" alt="" width="36" height="36"> Pronuntia
 
-Pronuntia adds a speaker beside scientific names on iNaturalist. Use it on a taxon page, an observation, or an Explore card. **The pronunciation is an estimate.**
+**Hear scientific names on iNaturalist.** Select the speaker beside a name to hear it, slow it down or practice one word at a time.
 
-**Pronuntia 0.8.1 uses Local by default.** It uses an installed English voice. You need no account, key, or helper. This preview has no automatic updates. Enable only one copy at a time.
+Local speech uses an English voice on your device. It works offline once the page loads. You need no account, API key or helper.
 
-To hear two voices read the same name, open **Voice and speed → Compare voices**. Start with California poppy. You can [adjust the speed and compare results](#compare-voices).
+[![Firefox · Download XPI](store/art/firefox.svg)](https://github.com/robert-bryson/pronuntia/releases/download/v0.8.1/pronuntia-0.8.1-firefox.xpi)
+[![Chrome or Edge · Download ZIP](store/art/chrome.svg)](https://github.com/robert-bryson/pronuntia/releases/download/v0.8.1/pronuntia-0.8.1-chromium.zip)
 
-To try an online voice, open **Voice and speed → Speech engine**. Each remote engine needs your consent. See [setup](#choose-a-speech-engine), [privacy](PRIVACY.md), and the [test log](docs/TESTED.md).
+[Version 0.8.1](https://github.com/robert-bryson/pronuntia/releases/tag/v0.8.1) · Manual installation · [Privacy](PRIVACY.md) · [Get help](https://github.com/robert-bryson/pronuntia/issues)
 
-## Get the files
+## Install
 
-If you have the release files, follow the [installation or update instructions](docs/RELEASE.md#install-or-update-one-copy). An update keeps compatible settings, including an engine you enabled earlier. A 0.7 cloud selection keeps the terminal connection until you opt in to the [Mac companion](#mac-companion-for-firefox).
+**Firefox** — Save the XPI. Open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on…** and choose the file. This unsigned copy lasts until you restart Firefox. If Firefox tries to install it directly, right-click the button and choose **Save Link As…**.
 
-To build from source, install Node.js 24 and npm. Keep a copy of the previous release outside `dist/`. Each build replaces that folder.
+**Chrome or Edge** — Extract the ZIP to a folder you can keep. Open `chrome://extensions` or `edge://extensions`. Turn on **Developer mode**, select **Load unpacked** and choose the folder that contains `manifest.json`.
 
-Run these commands in the project folder.
+**Try it** — Reload your iNaturalist tabs. Open [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica) and select the speaker beside *Eschscholzia californica*. Try **Slower** or select **californica**. Pronunciations are estimates.
 
-```sh
-npm ci --ignore-scripts
-npm run build
-```
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="store/screenshots/01-listen.jpg">
+  <img src="store/demo.gif" width="880" alt="Silent demo showing the speaker beside Eschscholzia californica, slower playback and practice of californica.">
+</picture>
 
-To try the build without installing it, open the [listening demo](fixtures/demo.html). The demo uses the userscript and five sample names.
+[Playback screenshot](store/screenshots/01-listen.jpg) · [Word practice](store/screenshots/02-practice.jpg) · [Voice and speed](store/screenshots/03-voice.jpg)
 
-## Load the temporary Firefox extension
+## Using Pronuntia
 
-1. Open `about:debugging#/runtime/this-firefox` in Firefox.
-2. Select **Load Temporary Add-on…**.
-3. Select `dist/firefox/manifest.json` or the unsigned Firefox XPI from the release.
-4. Open or reload [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica).
-5. Select the speaker beside *Eschscholzia californica*.
+<details>
+<summary><b>Update, remove or use a userscript</b></summary>
 
-To remove the extension, select **Remove** on the debugging page. Firefox also removes [temporary extensions](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) when you restart it. This preview has no signed installer.
+Install only one copy. These downloads have no automatic updates. An update can keep your previous choice of engine. Select **Local** to turn off remote speech.
 
-If you already loaded the unpacked extension from this project, rebuild it and select **Reload** on its debugging card. Then reload your iNaturalist tabs. If you loaded an XPI, remove the old temporary copy and load the new file.
+- **Firefox** — On the debugging page, select **Remove** before loading another XPI. For a change in the same unpacked folder, select **Reload**. Firefox [removes temporary add-ons on restart](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
+- **Chrome or Edge** — Replace the files in the same folder. On the extensions page, select **Reload** on the Pronuntia card. Select **Remove** to uninstall.
+- **Userscript** — Disable the extension. In your Firefox userscript manager, create or replace a script with the entire [userscript file](https://github.com/robert-bryson/pronuntia/releases/download/v0.8.1/pronuntia.user.js), including the header. Save and reload. This option supports browser voices only.
 
-## Load the Chrome or Edge extension
+Reload iNaturalist after any change. For checksums and older builds, see [GitHub releases](https://github.com/robert-bryson/pronuntia/releases).
 
-1. Use `dist/chromium` or extract the Chromium ZIP into a permanent folder.
-2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
-3. Enable **Developer mode**.
-4. Select **Load unpacked**.
-5. Select the folder that contains `manifest.json`.
-6. Reload the iNaturalist page.
+</details>
 
-## Use a Firefox userscript manager
-
-1. Disable any earlier copy of Pronuntia.
-2. Create a script in your userscript manager.
-3. Replace the editor contents with the complete `pronuntia.user.js` file, including its header.
-4. Save the script.
-5. Reload the iNaturalist page.
-
-The build writes this file to `dist/`. A release includes a separate copy. See the [test log](docs/TESTED.md) for the installation checks that remain open.
+<details>
+<summary><b>Playback, keyboard shortcuts and voice comparisons</b></summary>
 
 ## Listen to a name
 
@@ -64,6 +52,39 @@ The build writes this file to `dist/`. A release includes a separate copy. See t
 | Practice one word | Select the word in the panel. The full name uses “cross” for ×. |
 | Stop playback | Select **Close**. With focus on the speaker or panel, press **Escape** to return to the speaker. |
 | Follow the original link | Select the linked name. |
+
+### Choose a voice and speed
+
+1. Open a speaker panel and expand **Voice and speed**.
+2. Choose a voice. For browser speech, **Automatic** prefers US English and then another English voice from the selected engine.
+3. Set **Default speed** to **Normal** (0.90×), **Slow** (0.62×), or **Custom**. Use the slider or arrow keys to set 0.50× to 1.50× in steps of 0.01×.
+4. Select **Preview voice** to hear “California poppy.” Select **Replay** to hear the scientific name again.
+
+Changes apply to the next request. **Slower** and Shift-click cap the speech rate at 0.62×. They keep a lower rate if you selected one. A build with recordings also offers **Speech only** under **Playback**.
+
+If your local voice disappears, the panel shows a warning. **Retry** uses Automatic if another local English voice is available. If two voices have the same name and language, use the identifier in the list to tell them apart.
+
+The extensions save settings on this device. If you select a name before the settings load, Local finishes that request. The next request uses your saved engine.
+
+If the extension cannot verify a saved choice, reopen setup. Check the active engine before you play a name. Select **Local** to turn off remote speech in all tabs.
+
+The userscript supports Local and remote browser voices. It keeps settings in memory. If you go Back to a cached page, the settings return. Reload the page to clear them. Google Cloud TTS, Azure Speech and OpenAI require the extension.
+
+### Compare voices
+
+1. Select a speaker and open **Voice and speed → Compare voices**.
+2. Choose one of ten names under **Sample name**. Select **Play sample** once. Wait for the result.
+3. Rate what you hear. Choose **Clear**, **Clipped ending**, **Wrong stress**, or **Uncertain**.
+4. Change the voice or speed above the comparison. Play the same sample again. To compare engines, enable each one separately.
+
+Each result shows the engine, voice, requested rate, and start delay. The panel keeps the last six completed plays per name on this page. **Clear results** removes all comparisons. **Replay** always plays the name from iNaturalist. Each remote sample uses your selected provider and can incur a charge.
+
+**Start** measures the delay from the playback request to the engine's start signal. For all three cloud services, the extension buffers the whole clip before it starts playback. For OpenAI, **First audio** measures the time from the provider connection attempt to the first audio chunk. Neither measurement includes the time for sound to reach your ears.
+
+</details>
+
+<details>
+<summary><b>Optional remote browser and cloud voices</b></summary>
 
 ### Choose a speech engine
 
@@ -77,7 +98,7 @@ Open a speaker panel and expand **Voice and speed**. Each engine has its own voi
 | **Microsoft Azure Speech** | A Speech resource key and its region ID | Microsoft Azure |
 | **OpenAI · your API key** | An OpenAI API key with billing and model access | OpenAI |
 
-The Firefox extension needs Firefox 140 or later on desktop for remote speech. Allow **Website content** when Firefox asks. This permission covers the text you choose to play. You can decline and keep using Local.
+For remote speech, use Firefox 140 or later with the 0.8.1 download. The 0.8.2 build requires Firefox 142 or later. Allow **Website content** when Firefox asks. This permission covers the text you choose to play. You can decline and keep using Local.
 
 #### Browser voices
 
@@ -95,7 +116,7 @@ Use the Firefox or Chromium extension. These services generate speech with AI. *
 
 The optional Mac app lets Firefox start a process for each cloud request. After setup, you can leave the app window and Terminal closed. No pairing code or Node.js runtime is needed for playback.
 
-1. Use stable Firefox on macOS 13 or later. Get the separate companion ZIP for your Mac. To build it from source, install the Xcode Command Line Tools and run `npm run package:mac` **after** the browser build. The local app in `dist/macos/` has an ad hoc signature. It has no Apple notarization.
+1. Use stable Firefox on macOS 13 or later. Download and extract the [Mac source kit](https://github.com/robert-bryson/pronuntia/releases/download/v0.8.1/pronuntia-0.8.1-macos-source.zip). Install Node.js 24 and the Xcode Command Line Tools. In the extracted folder run `node scripts/package-mac.ts`. The local app in `dist/macos/` has an ad hoc signature and no Apple notarization.
 2. Copy **Pronuntia Companion.app** to Applications. Open that copy and select **Connect to Firefox**. If you move the app, reopen it at the new location and connect again.
 3. Add the provider you want in the app. For OpenAI, enter your API key. For Azure, enter the resource key and region. For Google, follow the [desktop sign-in steps](docs/RELEASE.md#mac-companion-for-firefox). You can use **Test** to check the saved account online.
 4. On iNaturalist, select **Voice and speed → Speech engine**. Choose the provider and open its setup page. Select **Mac companion → Use Mac companion**. Grant native messaging and **Website content** if prompted.
@@ -107,7 +128,7 @@ If you reconnect the app, move it or replace an account, select **Use Mac compan
 
 ##### Terminal helper for Firefox and Chromium
 
-Use Node.js 24 or later. In Firefox on macOS, choose **Terminal helper** in the setup tab.
+Download the [terminal helper](https://github.com/robert-bryson/pronuntia/releases/download/v0.8.1/pronuntia-speech.mjs) and use Node.js 24 or later. In Firefox on macOS, choose **Terminal helper** in the setup tab.
 
 1. Choose the providers you want to enable. Start **one** helper in an interactive terminal. For Google and Azure together, run `node pronuntia-speech.mjs google azure` in the release folder or `npm run speech -- google azure` from source. Omit a provider you do not use. Add `openai` to enable all three.
 2. Enter the credentials for each provider in the terminal. The helper hides keys and tokens. Leave the terminal open. Do not redirect its output.
@@ -140,33 +161,10 @@ Run `npm run speech -- openai` or `npm run openai`. Enter your [OpenAI API key](
 
 **Local · on this device** turns off remote speech. **Reset** also clears saved voice choices and restores Normal speed. Firefox can retain the optional permission. You can revoke it separately in `about:addons`.
 
-### Choose a voice and speed
+</details>
 
-1. Open a speaker panel and expand **Voice and speed**.
-2. Choose a voice. For browser speech, **Automatic** prefers US English and then another English voice from the selected engine.
-3. Set **Default speed** to **Normal** (0.90×), **Slow** (0.62×), or **Custom**. Use the slider or arrow keys to set 0.50× to 1.50× in steps of 0.01×.
-4. Select **Preview voice** to hear “California poppy.” Select **Replay** to hear the scientific name again.
-
-Changes apply to the next request. **Slower** and Shift-click cap the speech rate at 0.62×. They keep a lower rate if you selected one. A build with recordings also offers **Speech only** under **Playback**.
-
-If your local voice disappears, the panel shows a warning. **Retry** uses Automatic if another local English voice is available. If two voices have the same name and language, use the identifier in the list to tell them apart.
-
-The extensions save settings on this device. If you select a name before the settings load, Local finishes that request. The next request uses your saved engine.
-
-If the extension cannot verify a saved choice, reopen setup. Check the active engine before you play a name. Select **Local** to turn off remote speech in all tabs.
-
-The userscript supports Local and remote browser voices. It keeps settings in memory. If you go Back to a cached page, the settings return. Reload the page to clear them. Google Cloud TTS, Azure Speech and OpenAI require the extension.
-
-### Compare voices
-
-1. Select a speaker and open **Voice and speed → Compare voices**.
-2. Choose one of ten names under **Sample name**. Select **Play sample** once. Wait for the result.
-3. Rate what you hear. Choose **Clear**, **Clipped ending**, **Wrong stress**, or **Uncertain**.
-4. Change the voice or speed above the comparison. Play the same sample again. To compare engines, enable each one separately.
-
-Each result shows the engine, voice, requested rate, and start delay. The panel keeps the last six completed plays per name on this page. **Clear results** removes all comparisons. **Replay** always plays the name from iNaturalist. Each remote sample uses your selected provider and can incur a charge.
-
-**Start** measures the delay from the playback request to the engine's start signal. For all three cloud services, the extension buffers the whole clip before it starts playback. For OpenAI, **First audio** measures the time from the provider connection attempt to the first audio chunk. Neither measurement includes the time for sound to reach your ears.
+<details>
+<summary><b>Troubleshoot speech and connections</b></summary>
 
 ### If you hear a click at the end
 
@@ -182,6 +180,22 @@ If a click remains in Firefox on macOS, compare **Preview voice** with **Replay*
 - For a provider error, follow the message before trying again. **Retry** repeats the failed text and speed with the selected voice. If playback starts and stalls for 90 seconds, the panel offers Retry. Pronuntia never retries a cloud request automatically.
 
 The [privacy notice](PRIVACY.md) explains voice selection, page access, and cancellation.
+
+</details>
+
+<details>
+<summary><b>Build from source, test or contribute</b></summary>
+
+## Build from source
+
+The current source targets Firefox 142 or later and desktop Chromium browsers. Install Node.js 24 and npm. Run these commands in the project folder. Each build replaces `dist/`.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+```
+
+Follow the [manual installation steps](#install). Select `dist/firefox/manifest.json` in Firefox or the `dist/chromium/` folder in Chrome or Edge. To try five names without an installation, open the [local userscript demo](fixtures/demo.html) after building.
 
 ## Compare pronunciations offline
 
@@ -214,6 +228,7 @@ npm run package
 - `npm run test:browser` builds the project and tests local pages. You can also open the [500-card test](fixtures/performance.html) after a build.
 - `npm run package` checks types, builds the files, runs `web-ext lint`, and verifies both archives. The release files and SHA-256 checksums are in `dist/release/`.
 - `npm run prepare:firefox` includes the package step. It also makes a [Firefox source archive](docs/FIREFOX-BUILD.md) and verifies that it reproduces the unsigned extension. The separate files in `dist/signing/` stay local.
+- `npm run prepare:stores` adds verified Firefox and Chrome [submission files](store/README.md). It uploads nothing.
 
 On macOS, run `npm run test:mac` for the Swift tests. Run `npm run package:mac` last. Each browser build replaces `dist/`. See the [macOS test and signing instructions](CONTRIBUTING.md#test-the-mac-companion).
 
@@ -221,11 +236,14 @@ After a rebuild, reload the extension or replace the userscript. Then reload the
 
 ## Project documents
 
+- [Store submissions and screenshots](store/README.md)
 - [Implementation roadmap and future features](docs/ROADMAP.md)
 - [0.8.0 plan for Firefox and macOS Keychain](docs/PLAN-0.8.0.md)
 - [Contribution and rollback instructions](CONTRIBUTING.md)
 - [Source and media credits](CREDITS.md)
-- [Release notes](docs/RELEASE.md)
+- [Source build notes](docs/RELEASE.md)
 - [Review findings](docs/REVIEW.md)
+
+</details>
 
 Pronuntia is independent of iNaturalist. The [MIT license](LICENSE) covers project code. Third-party sources and recordings have separate terms.

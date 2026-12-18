@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>Pronuntia</title>
+  <rect fill="#104832" width="128" height="128" rx="31"/>
+  <path fill="#bbdf9f" d="M48 104V66h7v22q6-10 24-10-4 18-24 18v8a3.5 3.5 0 0 1-7 0v-4Q25 99 20 79q21 1 28 16Z"/>
+  <path fill="#ffb21d" d="M15 38q19-2 36 10 9-15 30-18-1 41-29 44Q23 74 15 38Z"/>
+  <path fill="#ffdb58" d="M30 29q14-13 36-6 8 9-3 31L49 69Q34 58 30 29Z"/>
+  <path fill="#ff8c28" d="M15 38q33-2 44 32l-7 4Q23 74 15 38Z"/>
+  <path fill="#ffb91d" d="M45 73 Q48 36 81 30 Q78 78 45 73Z"/>
+  <path d="M88 43q10 10 0 21m11-32q20 21 0 43" fill="none" stroke="#fff9e9" stroke-linecap="round" stroke-width="7.5"/>
+</svg>

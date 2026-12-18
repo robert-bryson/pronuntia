@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="56" viewBox="0 0 216 56" role="img" aria-label="Chrome or Edge · Download ZIP">
+  <rect x=".5" y=".5" width="215" height="55" rx="11" fill="#21463b" stroke="#628373"/>
+  <path d="M27 16v16m-7-7 7 7 7-7M17 33v5h20v-5" fill="none" stroke="#ffd16c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Arial,Helvetica,sans-serif" fill="#fff">
+    <text x="53" y="24" font-size="17" font-weight="700">Chrome or Edge</text>
+    <text x="53" y="42" font-size="13" fill="#e0f0e5">Download ZIP</text>
+  </g>
+</svg>

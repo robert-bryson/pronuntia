@@ -1,0 +1,8 @@
+No sign-in needed. Use an installed English voice.
+
+1. Reload https://www.inaturalist.org/taxa/48225-Eschscholzia-californica. Select the speaker beside Eschscholzia californica. Try Replay, Slower and californica. Open Voice and speed. Check Local, preview a voice and press Escape.
+2. Check the name link and speaker separately on https://www.inaturalist.org/observations in List view.
+3. Optional cloud simulation without billing. Stop other helpers. In the full https://github.com/robert-bryson/pronuntia checkout, use Node.js 24. Run npm ci --ignore-scripts and npm run review:voices in a terminal.
+4. Choose a cloud engine. Open setup. Select Terminal helper if asked. Enter the simulator code, then Pair and use. Allow Website content if prompted. Check provider should succeed. Replay gives a test tone. Select Reset and stop the simulator with Ctrl+C.
+
+The simulator stays local. Real cloud speech needs separate provider access and can incur charges.

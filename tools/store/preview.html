@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pronuntia · Store photography</title>
+<style>
+  * { box-sizing: border-box }
+  :root { --ink:#103f2e; --paper:#f9f4e9; --gold:#ffc555 }
+  body { position:relative;transform:translateZ(0);width:1280px;height:800px;margin:0; color:var(--ink); background:var(--paper); font-family:Arial,sans-serif; overflow:visible }
+  h1,h2,p { margin:0; font-weight:normal }
+  .photo { position:absolute; inset:0 auto 0 0; width:48%; background:var(--paper); overflow:hidden }
+  .botanical { position:absolute; width:389px; top:101px; left:109px;mask-image:linear-gradient(to right,transparent,#000 2%,#000 98%,transparent),linear-gradient(transparent,#000 2%,#000);mask-composite:intersect }
+  .brand { display:flex; align-items:center; gap:14px; font:bold 32px Georgia,serif; letter-spacing:-1px }
+  .brand img { width:46px }
+  header { position:absolute; left:44px; top:33px; right:44px; display:flex;align-items:center;justify-content:space-between }
+  .marker { font-size:14px; font-weight:bold; letter-spacing:2.5px; text-transform:uppercase; color:#577263 }
+  .specimen { position:absolute; left:44px; right:44px; bottom:36px; background:var(--paper); padding:20px 0 0; border-top:1px solid #aab7a6 }
+  .comname { font:normal 40px Georgia,serif; margin-bottom:7px; display:block;letter-spacing:-1.5px }
+  .sciname { font:italic 28px Georgia,serif; color:#45634e;vertical-align:middle }
+  .SplitTaxon { font-size:26px }
+  .sciname + button[data-pronuntia] { transform-origin:left center;transform:translateX(5px) scale(1.48) }
+  aside { background:var(--ink); color:var(--paper); position:absolute; inset:0 0 0 48%; padding:44px 0 0 78px }
+  aside h2 { font: 55px/1.08 Georgia,serif; letter-spacing:-2px; margin:14px 0 10px }
+  aside p { font-size:22px;line-height:1.42; max-width:495px; color:#deebdb }
+  .step { color:#ffcd6b; font:bold 15px Arial,sans-serif;letter-spacing:2.7px;display:flex;align-items:center;gap:13px;text-transform:uppercase }
+  .step::before { content:'';display:inline-block;height:2px;width:39px;background:currentColor }
+  /* Frame the production shadow panel at a legible page zoom. */
+  #pronuntia-panel { zoom:1.45; bottom:35px; right:53px }
+  .list, .custom { display:none }
+  .practice .list { display:block; position:absolute; top:156px; left:44px; right:44px }
+  .practice :is(.specimen,.photo .botanical), .voice .specimen, .voice aside :is(p,.step,h2) { display:none }
+  .list h1 { font:43px Georgia,serif;letter-spacing:-1.6px;margin:0 0 24px }
+  .list .SplitTaxon { display:block; border-top:1px solid #b7c1af;padding:19px 0 19px 49px;position:relative }
+  .list .comname { font: bold 23px Arial,sans-serif;letter-spacing:-.4px;margin-bottom:4px }
+  .list .sciname { font-size:25px }
+  .list .index { position:absolute;left:0;top:23px;font:bold 16px Arial; color:#78866a }
+  .practice aside { background:#194c3c }
+  .voice .photo { width:56% }
+  .voice aside { left:56% }
+  .voice .custom { display:block;position:absolute;left:55px;top:150px;right:54px }
+  .custom h1 { font:60px/1.04 Georgia; letter-spacing:-2px; margin-bottom:20px }
+  .custom p { font:23px/1.4 Arial;max-width:510px;color:#395443 }
+  .voice .photo .botanical { width:430px;left:190px;top:397px;transform:rotate(9deg) }
+  .voice #pronuntia-panel { zoom:1;right:105px;bottom:50%;transform:translateY(50%) }
+  .voice .step { color:#935314; margin-bottom:20px }
+  .voice .photo .specimen {display:block;top:341px;bottom:auto;padding:0;border:0;left:55px;background:none}
+  .voice .photo .specimen .comname {display:none}
+  .voice .photo .specimen .sciname {font-size:25px}
+  .movie {width:880px;height:480px}
+  .movie .photo { width:100% }
+  .movie .brand {font-size:25px;gap:9px}
+  .movie .brand img {width:34px}
+  .movie header {left:30px;right:30px;top:25px}
+  .movie .marker {font-size:11px}
+  .movie .botanical { width:246px; left:95px;top:67px }
+  .movie aside {display:none}
+  .movie .specimen { bottom:22px;left:30px;right:auto;width:388px;padding:13px 0 0 }
+  .movie .comname {font-size:29px;letter-spacing:-.8px;margin-bottom:0}
+  .movie .sciname {font-size:22px}
+  .movie .sciname + button[data-pronuntia] { transform:translateX(5px) scale(1.25) }
+  .movie #pronuntia-panel {zoom:1.1;right:26px;bottom:24px}
+  .movie .intro {display:block;position:absolute;left:467px;top:153px;max-width:340px}
+  .intro, .movie:has([aria-expanded=true]) .intro {display:none}
+  .intro h1 {font:44px/1.09 Georgia;letter-spacing:-1.6px;margin-bottom:19px}
+  .intro p {font:18px/1.4 Arial,sans-serif; color:#42614e}
+</style>
+<body>
+<main class="photo">
+  <img class="botanical" src="../../store/art/poppy.png" alt="">
+  <header><div class="brand"><img src="../../src/icons/64.png" alt=""> Pronuntia</div><span class="marker">Field demo</span></header>
+  <div class="specimen SplitTaxon species">
+    <span class="comname">California poppy</span>
+    <span class="sciname">Eschscholzia californica</span>
+  </div>
+  <div class="list">
+    <h1>California field notes</h1>
+    <div class="SplitTaxon species"><span class="index">01</span><span class="comname">California poppy</span><span class="sciname">Eschscholzia californica</span></div>
+    <div class="SplitTaxon species"><span class="index">02</span><span class="comname">White sage</span><span class="sciname">Salvia apiana</span></div>
+    <div class="SplitTaxon species"><span class="index">03</span><span class="comname">Coast live oak</span><span class="sciname">Quercus agrifolia</span></div>
+    <div class="SplitTaxon species"><span class="index">04</span><span class="comname">Monarch butterfly</span><span class="sciname">Danaus plexippus</span></div>
+    <div class="SplitTaxon species"><span class="index">05</span><span class="comname">Chamise</span><span class="sciname">Adenostoma fasciculatum</span></div>
+  </div>
+  <div class="custom"><div class="step">03 &nbsp; Voice and speed</div><h1>Find your pace.</h1>
+    <p>Choose a local English voice and adjust the speed. Preview it before you play a name.</p></div>
+  <div class="intro"><h1>Hear a scientific name on iNaturalist.</h1><p>Select the speaker beside the name. Replay it slowly or practice one word.</p></div>
+</main>
+<aside><div class="step"></div><h2></h2><p></p></aside>
+<script>
+  const scene = location.hash.slice(1) || 'listen'
+  document.body.className = scene
+  if (scene === 'movie') document.querySelector('.marker').textContent = 'Silent demo'
+  const practice = scene === 'practice'
+  document.querySelector('aside .step').textContent = practice ? '02   Practice' : '01   Listen'
+  document.querySelector('aside h2').textContent = practice ? 'One word at a time.' : 'Hear the full name.'
+  document.querySelector('aside p').textContent = practice
+    ? 'Select either word to repeat it on its own. Use Slower to hear the whole name again.'
+    : 'Select the speaker beside a scientific name on iNaturalist to hear it in a local voice.'
+  // Stand-ins for the OS and storage only. Keep the shipped speaker, panel and controller intact.
+  const voices = [{ name: 'Samantha', lang: 'en-US', voiceURI: 'sample', localService: true }]
+  const speech = Object.assign(new EventTarget(), {
+    getVoices: () => voices,
+    speak(item) { if (scene === 'movie') item.onstart(); else item.onend() }, cancel() {}
+  })
+  Object.defineProperty(window,'speechSynthesis',{value:speech})
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text=text } }
+  const state = {}
+  window.browser = {storage:{local:{async get(){return state}, async set(value){ Object.assign(state,value) }}}}
+</script>
+<script src="../../dist/chromium/content.js"></script>
+</body>
+</html>

@@ -9,9 +9,11 @@ import { identity } from '../src/extension/identity.ts'
 const matches = ['https://www.inaturalist.org/*', 'https://inaturalist.org/*']
 const name = 'Pronuntia'
 export const userscriptFile = pkg.name + '.user.js'
+export const icons = Object.fromEntries([16, 32, 48, 64, 96, 128].map(size => [size, 'icons/' + size + '.png']))
 // This ID identifies the same add-on across builds and future signed releases.
 const gecko = {
   id: identity.extension,
+  strict_min_version: '142.0',
   data_collection_permissions: { required: ['none'], optional: ['websiteContent'] }
 }
 
@@ -39,7 +41,7 @@ export async function artifacts(data: ReturnType<typeof compile>) {
   const files = new Map<string, Buffer>()
   const clips = [...data.audio.keys()].sort()
   const manifest = {
-    manifest_version: 3, name, description: pkg.description, version: pkg.version,
+    manifest_version: 3, name, description: pkg.description, version: pkg.version, icons,
     permissions: ['storage'],
     // Firefox's default upgrade-insecure-requests breaks the loopback socket.
     // Limit extension connections to that one local endpoint.
@@ -72,6 +74,7 @@ export async function artifacts(data: ReturnType<typeof compile>) {
     const extension = await bundle(data.catalog, target, clips.length > 0)
     const prefix = target + '/'
     files.set(prefix + 'manifest.json', Buffer.from(JSON.stringify(config, null, 2) + '\n'))
+    for (const path of Object.values(icons)) files.set(prefix + path, readFileSync('src/' + path))
     files.set(prefix + 'content.js', Buffer.from(extension))
     files.set(prefix + 'consent.html', readFileSync('src/extension/consent.html'))
     for (const module of ['consent', 'background']) {

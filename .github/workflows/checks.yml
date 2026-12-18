@@ -56,7 +56,9 @@ jobs:
       - run: npx --no-install playwright install --with-deps chromium firefox
       - run: npm run test:browser
       - run: npm run listen
-      - run: npm run prepare:firefox
+      - run: npm run prepare:stores
+      - run: sha256sum -c SHA256SUMS
+        working-directory: dist/stores
       - run: sha256sum -c SHA256SUMS
         working-directory: dist/signing
       - id: release_files

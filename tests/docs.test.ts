@@ -11,7 +11,7 @@ function localLinks(file: string) {
 }
 
 test('relative links resolve from each source document', () => {
-  for (const file of globSync(['*.md', 'docs/*.md'])) {
+  for (const file of globSync(['*.md', 'docs/*.md', 'store/**/*.md'])) {
     for (const link of localLinks(file)) {
       assert.ok(statSync(join(dirname(file), link), { throwIfNoEntry: false }), file + ' links to ' + link)
     }

@@ -181,6 +181,20 @@ To check an existing release, select **Actions → Tagged release → Run workfl
 
 Stop here for local use. A permanent installation needs a signed build. Before any submission, get approval and read Mozilla’s [source requirements](https://extensionworkshop.com/documentation/publish/source-code-submission/) and [distribution options](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/). Keep signed files separate. Calculate a new checksum and test restart, upgrade, removal, and recovery before distribution.
 
+### Prepare store submissions
+
+Run `npm run prepare:stores` after updating the package version and file names in the [submission guide](store/README.md). The command includes `prepare:firefox`. CI checks the store kit with the release and signing files. The kit remains outside the GitHub release. Keep all credentials and private reviewer information out of the repository.
+
+The [review simulator](tools/store/review-voices.ts) uses the same local port as the terminal helper. Stop other helpers, then run `npm run review:voices` in an interactive terminal. Follow the [review instructions](store/reviewer-notes.txt). A tone confirms a test connection only. Keep this tool out of both extension archives.
+
+#### Refresh the images
+
+1. Run `npm run build`. Open the [capture page](tools/store/preview.html) locally. Use 100% zoom and one device pixel per CSS pixel. Load a fresh page for each fragment. The fixture loads the built content script and simulates browser storage and speech.
+2. Capture 1280 × 800 pixels from the top left. Use `#listen` and play the poppy. For `#practice` play white sage and select **apiana**. For `#voice` play the poppy and open **Voice and speed**. Compare the results with the [current screenshots](store/screenshots).
+3. For the silent GIF, capture `#movie` at 880 × 480. Show the speaker, **Slower**, **californica** and **Close** in order. Keep the static image for reduced motion.
+4. Open the [promotional page](tools/store/tiles.html). Capture `#small` at 440 × 280 and `#marquee` at 1400 × 560. Keep both images free of text. See the [artwork notes](store/art/README.md) for icon sizes.
+5. Run `npm test` and inspect the kit. Keep the existing README downloads until each public store link works.
+
 ## Restore a previous build
 
 For an incorrect reading, revert its catalog change and prepare a patch release.

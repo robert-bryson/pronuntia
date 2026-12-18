@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Pronuntia · Promotional tiles</title>
+<style>
+  body {margin:0}
+  main {position:relative;isolation:isolate;overflow:hidden;background:#104832;width:1400px;height:560px}
+  .field {background:#faf5eb;border-radius:50%;width:78%;aspect-ratio:1;position:absolute;top:50%;left:-23%;transform:translateY(-50%);overflow:hidden}
+  img {position:absolute;top:18%;left:22%;width:70%;transform:rotate(-13deg);mix-blend-mode:multiply}
+  .symbol {position:absolute;left:75%;top:50%;width:21%;aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center}
+  svg {width:87%}
+  i {position:absolute;inset:-5%;border:3px solid #88b89b40;z-index:-1;border-radius:100%}
+  i+i {inset:-23%;opacity:.78}
+  i+i+i {inset:-41%;opacity:.55}
+  i+i+i+i {inset:-59%;opacity:.3}
+  .small {width:440px;height:280px}
+  .small .field {width:92%; left:-35%}
+  .small img {width:70%;top:15%;left:31%}
+  .small .symbol {width:26%;left:77%}
+  .small i {border-width:1px}
+</style>
+<main><div class="field"><img src="../../store/art/poppy.png" alt=""></div><div class="symbol"><i></i><i></i><i></i><i></i>
+<svg viewBox="0 0 100 100" fill="#fff7df">
+  <path d="M15 34h12L48 16Q53 12 53 21V79Q53 88 48 84L27 66H15Q10 66 10 61V39Q10 34 15 34Z"/>
+  <path d="M66 35q13 15 0 30M77 23q24 27 0 54" fill="none" stroke="#ffc44a" stroke-linecap="round" stroke-width="6.5"/>
+</svg></div></main>
+<script>document.querySelector('main').className=location.hash.slice(1)</script>
+</html>

@@ -12,6 +12,7 @@
   button { font: 600 15px system-ui; color: #155938; background: #edf5ed; border: 0; border-radius: 10px; padding: 12px 16px; margin: 0 4px 6px 0; min-height: 44px; cursor: pointer; }
   #allow, #pair, #use-mac { background: #145c39; color: #fff; }
   button:disabled { opacity: .55; cursor: default; }
+  a { color: #155938; text-underline-offset: 3px; }
   :focus-visible { outline: 3px solid #0064b5; outline-offset: 2px; }
   [hidden] { display: none !important }
   label { font-weight: 600; }
@@ -34,6 +35,7 @@
   <strong>Pronuntia · Voice and speed</strong>
   <h1>Choose a speech engine</h1>
   <p>Local speech is the default. A cloud provider receives each name, guide, word or sample you play. The speech is AI-generated. API charges may apply.</p>
+  <p><a href="https://github.com/robert-bryson/pronuntia#choose-a-speech-engine" target="_blank" rel="noopener noreferrer">Setup and helper downloads</a> · <a href="https://github.com/robert-bryson/pronuntia/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
   <p id="firefox" hidden>Firefox may ask for the optional “Website content” permission.</p>
   <section>
     <h2><label for="provider">Cloud provider</label></h2>
@@ -52,7 +54,7 @@
       <small>Reset switches to Local. To delete a saved credential from Keychain, use Remove in the Mac app.</small>
     </div>
     <div id="terminal">
-    <div>Run this command in the release folder with Node.js 24 or later.</div>
+    <div>Download the terminal helper from the setup guide. Run this command in the folder that contains the helper. Use Node.js 24 or later.</div>
     <code id="command"></code>
     <p id="source"></p>
     <p id="credentials"></p>

@@ -13,9 +13,10 @@ function packageExtension(target: 'chromium' | 'firefox') {
   const manifest = JSON.parse(readFileSync(root + 'manifest.json', 'utf8'))
   assert.equal(manifest.version, pkg.version)
   const resources: string[] = manifest.web_accessible_resources?.[0]?.resources ?? []
+  const icons = Object.values<string>(manifest.icons)
   const contents: Record<string, Buffer> = {}
   const consent = ['background.js', 'consent.html', 'consent.js']
-  for (const file of ['manifest.json', 'content.js', 'CREDITS.txt', 'LICENSE', 'PRIVACY.md', ...consent, ...resources]) {
+  for (const file of ['manifest.json', 'content.js', 'CREDITS.txt', 'LICENSE', 'PRIVACY.md', ...consent, ...icons, ...resources]) {
     contents[file] = readFileSync(root + file)
   }
   const bytes = archive(contents)

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { zipSync } from 'fflate'
 
 // ZIP stores a local calendar date. Fix it for reproducible archives across time zones.
@@ -12,7 +12,9 @@ export function writeAssets(directory: string, files: ReadonlyMap<string, Uint8A
   mkdirSync(directory, { recursive: true })
   const sums: string[] = []
   for (const [name, bytes] of files) {
-    writeFileSync(join(directory, name), bytes)
+    const path = join(directory, name)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, bytes)
     sums.push(createHash('sha256').update(bytes).digest('hex') + '  ' + name)
   }
   writeFileSync(join(directory, 'SHA256SUMS'), sums.join('\n') + '\n')

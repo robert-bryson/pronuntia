@@ -1,6 +1,16 @@
-# Privacy
+# Pronuntia privacy policy
+
+Updated December 18, 2026. This policy covers the browser extensions, userscript, optional programs and local test tools.
 
 **Local speech is the default.** A new installation uses local speech. Updates can retain your previous choice. Pronuntia never enables remote speech because a local voice is missing.
+
+## How we use information
+
+Pronuntia uses page content only to identify, play and practice scientific names. It uses settings and connection information to apply your choices. The developer receives no browsing log, voice trials, credentials or speech requests. Pronuntia does not sell data, use it for advertising, determine creditworthiness or allow people to read it for unrelated purposes.
+
+Pronuntia’s use and transfer of user data, including information from Google APIs, follows the [Chrome Web Store User Data Policy and its Limited Use restrictions](https://developer.chrome.com/docs/webstore/program-policies/limited-use).
+
+For questions, use [project support](https://github.com/robert-bryson/pronuntia/issues). Issues are public. Leave out personal information, private observations, keys, pairing codes and tokens.
 
 ## Page access
 
@@ -63,7 +73,7 @@ For the terminal connection, enter credentials at the helper prompts. The helper
 
 Keep the temporary pairing code private. The helper requires an interactive terminal to display the code. It stops if you redirect the output. Do not share a terminal recording. Press **Ctrl+C** to stop the helper.
 
-The helper listens on `127.0.0.1:39761` on your computer. The extension connects over a local WebSocket. The helper checks the origin and accepts only extension connections. Each side proves it has the pairing code for the selected provider before the extension sends speech text. The code can pair any provider enabled in that helper. The extension never receives provider credentials.
+The helper listens on `127.0.0.1:39761` on your computer. The extension connects over a local WebSocket. Pairing authenticates both ends. It does not encrypt this on-device connection. The helper connects to external services over TLS. The helper checks the origin and accepts only extension connections. Each side proves it has the pairing code for the selected provider before the extension sends speech text. The code can pair any provider enabled in that helper. The extension never receives provider credentials.
 
 Enter the temporary code only on the extension's setup page. The extension keeps the code in [session storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/session), outside the page and content script. Each code belongs to one selection ID. Switching providers replaces the pairing. Local, a browser voice or Reset invalidates the code. If storage cleanup fails, an old code can remain in session storage. It cannot authorize a new selection. A browser restart or extension reload also ends the session. Each helper restart creates a new code.
 
@@ -83,8 +93,12 @@ Pronuntia does not sync settings between devices or write names, URLs, audio, or
 
 The userscript supports only browser voices. Its settings and consent last for the current page. Back can restore a cached page and its choices. Reload to clear them.
 
+The optional store review simulator runs only when started separately. It receives the same local helper requests, returns test tones and contacts no speech provider. It does not save the text. Stop it with **Ctrl+C**.
+
 The separate listening tool uses local voices. It keeps trials in memory until you reload or close the page. **Export JSON** saves the system description, voice, identifier, speed, speech text, reference URL, verdict, and notes to a local file. Check that file before sharing it.
 
 The source project includes two terminal checks. Both write a diagnostic report under `local/`. The connection check contacts one selected provider. It sends no name and requests no audio. The OpenAI speech check sends the California poppy sample and saves a WAV file on success. Delete the output folder when you finish. The extension, companion and regular helper never run these terminal commands.
 
-A guide or recording credit opens in a new tab only when selected. Links use `noopener noreferrer`. Sites, browsers, voice providers, and userscript managers have their own privacy practices.
+To erase saved extension preferences, select **Reset**. Stop the terminal helper and remove the extension from the browser to end local use. Remove Mac provider records separately as described above. External providers control retention of the data they receive. Use the corresponding provider account to manage it.
+
+A setup guide, privacy link or recording credit opens in a new tab only when selected. Links use `noopener noreferrer`. Sites, browsers, voice providers, and userscript managers have their own privacy practices.

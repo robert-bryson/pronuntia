@@ -2,10 +2,11 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { archive } from './archive.ts'
+import { icons } from './artifacts.ts'
 import type { compile } from './catalog.ts'
 
 const extraInputs = ['package-lock.json', 'package.json', 'tsconfig.json', '.nvmrc', 'LICENSE', 'PRIVACY.md',
-  'docs/FIREFOX-BUILD.md', 'src/extension/consent.html']
+  'docs/FIREFOX-BUILD.md', 'src/extension/consent.html', ...Object.values(icons).map(file => 'src/' + file)]
 
 // Follow import edges instead of archiving the working directory. Include only
 // build entry points, their local inputs and the explicit file reads.

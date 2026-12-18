@@ -16,6 +16,7 @@ test('Chromium restricts static injection to the two sites without extra host pe
   const manifest = JSON.parse(read('chromium/manifest.json'))
   assert.deepEqual(manifest, {
     name: 'Pronuntia', version: pkg.version, manifest_version: 3,
+    icons: Object.fromEntries([16, 32, 48, 64, 96, 128].map(n => [n, 'icons/' + n + '.png'])),
     permissions: ['storage'],
     content_security_policy: {
       extension_pages: "script-src 'self'; object-src 'none'; connect-src ws://127.0.0.1:39761/speech"
@@ -39,6 +40,7 @@ test('Firefox keeps the Gecko ID and makes website content permission optional',
     browser_specific_settings: {
       gecko: {
         id: '{67bd5ebf-5943-4784-84fe-b77d8578a0ab}',
+        strict_min_version: '142.0',
         data_collection_permissions: { required: ['none'], optional: ['websiteContent'] }
       }
     }
@@ -52,6 +54,31 @@ test('Firefox keeps the Gecko ID and makes website content permission optional',
   }
   assert.match(read('firefox/content.js'), /pronuntia:check-consent/)
   assert.doesNotMatch(read('chromium/content.js'), /pronuntia:check-consent/)
+})
+
+test('both builds include correctly sized PNGs for each declared icon', () => {
+  for (const [size, file] of Object.entries<string>(JSON.parse(read('firefox/manifest.json')).icons)) {
+    const png = files.get('firefox/' + file)!
+    assert.deepEqual(png, files.get('chromium/' + file))
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+    assert.equal(png.readUInt32BE(16), Number(size))
+    assert.equal(png.readUInt32BE(20), Number(size))
+  }
+})
+
+test('setup links to instructions and privacy without sharing a referrer or opening a helper automatically', () => {
+  for (const target of ['firefox', 'chromium']) {
+    const dom = new JSDOM(read(target + '/consent.html'))
+    const links = Array.from(dom.window.document.links)
+    const project = 'https://github.com/robert-bryson/pronuntia'
+    assert.deepEqual(links.map(link => link.href), [project + '#choose-a-speech-engine', project + '/blob/main/PRIVACY.md'])
+    for (const link of links) {
+      assert.equal(link.target, '_blank')
+      assert.ok(link.relList.contains('noopener') && link.relList.contains('noreferrer'))
+    }
+    assert.equal(dom.window.document.querySelector('[src^="http"], [download]'), null)
+    dom.window.close()
+  }
 })
 
 test('the metadata block comes first, without grants, requires or clips', () => {
