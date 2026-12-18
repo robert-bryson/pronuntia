@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -30,7 +31,10 @@ let unregister: (() => void) | undefined
 let runner: Runner | undefined
 let timer: NodeJS.Timeout | undefined
 try {
-  const executable = compileMac(join(work, 'Fixture Companion.app/Contents/MacOS'), 'fixture')
+  const binary = compileMac(join(work, 'Fixture Companion.app/Contents/MacOS'), 'fixture')
+  // Foundation can spell /private/var as /var. Register the exact path the host verifies.
+  const executable = execFileSync(binary, ['--registration-path'], { encoding: 'utf8', timeout: 5000 }).trimEnd()
+  assert.equal(realpathSync(executable), realpathSync(binary))
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const address = server.address()
