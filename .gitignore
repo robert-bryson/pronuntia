@@ -12,3 +12,19 @@ playwright-report/
 *.ogg
 *.m4a
 *.wav
+
+# Keep credentials, signing assets and local package tokens out of Git.
+.npmrc
+.netrc
+*.pem
+*.p8
+*.p12
+*.pfx
+*.key
+*.mobileprovision
+*.keychain-db
+credentials.json
+client_secret*.json
+service-account*.json
+service_account*.json
+*-firebase-adminsdk-*.json
