@@ -4,16 +4,19 @@
 
 Local speech uses an English voice on your device. It works offline once the page loads. You need no account, API key or helper.
 
-[![Firefox · Download XPI](store/art/firefox.svg)](https://github.com/robert-bryson/pronuntia/releases/download/v0.8.1/pronuntia-0.8.1-firefox.xpi)
-[![Chrome or Edge · Download ZIP](store/art/chrome.svg)](https://github.com/robert-bryson/pronuntia/releases/download/v0.8.1/pronuntia-0.8.1-chromium.zip)
-
-[Version 0.8.1](https://github.com/robert-bryson/pronuntia/releases/tag/v0.8.1) · Manual installation · [Privacy](PRIVACY.md) · [Get help](https://github.com/robert-bryson/pronuntia/issues)
-
 ## Install
+
+### [Add to Chrome](https://chromewebstore.google.com/detail/pronuntia/opcmnbnbleikbobkcahnpocomkifnmda)
+
+In the Chrome Web Store, select **Add to Chrome**, then **Add extension**. Chrome updates Pronuntia automatically.
+
+[![Firefox · Download XPI](store/art/firefox.svg)](https://github.com/robert-bryson/pronuntia/releases/download/v0.8.1/pronuntia-0.8.1-firefox.xpi)
 
 **Firefox** — Save the XPI. Open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on…** and choose the file. This unsigned copy lasts until you restart Firefox. If Firefox tries to install it directly, right-click the button and choose **Save Link As…**.
 
-**Chrome or Edge** — Extract the ZIP to a folder you can keep. Open `chrome://extensions` or `edge://extensions`. Turn on **Developer mode**, select **Load unpacked** and choose the folder that contains `manifest.json`.
+**Edge** — See the ZIP instructions under [Using Pronuntia](#using-pronuntia).
+
+[Manual downloads · 0.8.1](https://github.com/robert-bryson/pronuntia/releases/tag/v0.8.1) · [Privacy](PRIVACY.md) · [Get help](https://github.com/robert-bryson/pronuntia/issues)
 
 **Try it** — Reload your iNaturalist tabs. Open [California poppy](https://www.inaturalist.org/taxa/48225-Eschscholzia-californica) and select the speaker beside *Eschscholzia californica*. Try **Slower** or select **californica**. Pronunciations are estimates.
 
@@ -27,12 +30,23 @@ Local speech uses an English voice on your device. It works offline once the pag
 ## Using Pronuntia
 
 <details>
-<summary><b>Update, remove or use a userscript</b></summary>
+<summary><b>Install manually, update, remove or use a userscript</b></summary>
 
-Install only one copy. These downloads have no automatic updates. An update can keep your previous choice of engine. Select **Local** to turn off remote speech.
+Install only one copy. If you use an unpacked copy in Chrome, remove it before you install the store version. An update can keep your previous choice of engine. Select **Local** to turn off remote speech.
+
+### Manual installation for Chrome or Edge
+
+[![Chrome or Edge · Download ZIP](store/art/chrome.svg)](https://github.com/robert-bryson/pronuntia/releases/download/v0.8.1/pronuntia-0.8.1-chromium.zip)
+
+Extract the ZIP to a folder you can keep. Open `chrome://extensions` or `edge://extensions`. Turn on **Developer mode**, select **Load unpacked** and choose the folder that contains `manifest.json`.
+
+### Updates and removal
+
+Manual copies do not update automatically.
 
 - **Firefox** — On the debugging page, select **Remove** before loading another XPI. For a change in the same unpacked folder, select **Reload**. Firefox [removes temporary add-ons on restart](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
-- **Chrome or Edge** — Replace the files in the same folder. On the extensions page, select **Reload** on the Pronuntia card. Select **Remove** to uninstall.
+- **Chrome Web Store** — Chrome installs updates automatically. To uninstall, open `chrome://extensions` and select **Remove** on the Pronuntia card.
+- **Chrome or Edge (ZIP)** — Replace the files in the same folder. On the extensions page, select **Reload** on the Pronuntia card. Select **Remove** to uninstall.
 - **Userscript** — Disable the extension. In your Firefox userscript manager, create or replace a script with the entire [userscript file](https://github.com/robert-bryson/pronuntia/releases/download/v0.8.1/pronuntia.user.js), including the header. Save and reload. This option supports browser voices only.
 
 Reload iNaturalist after any change. For checksums and older builds, see [GitHub releases](https://github.com/robert-bryson/pronuntia/releases).
@@ -195,7 +209,7 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-Follow the [manual installation steps](#install). Select `dist/firefox/manifest.json` in Firefox or the `dist/chromium/` folder in Chrome or Edge. To try five names without an installation, open the [local userscript demo](fixtures/demo.html) after building.
+In Firefox, follow the [temporary installation steps](#install) and select `dist/firefox/manifest.json`. In Chrome or Edge, follow the [manual installation steps](#using-pronuntia) and load the `dist/chromium/` folder. To try five names without an installation, open the [local userscript demo](fixtures/demo.html) after building.
 
 ## Compare pronunciations offline
 
